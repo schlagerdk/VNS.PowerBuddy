@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.28 (unreleased)
+## 1.0.28 (2026-11-30)
 
 ### Changed
 - The energy tiles (grid, solar, consumption, battery) use matching line icons in tinted chips instead of emojis.
