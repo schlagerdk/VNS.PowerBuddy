@@ -468,6 +468,7 @@ def _dashboard_apply_plan_state(
             "second": second_action,
             "manual_first": first_action != "auto",
             "manual_second": second_action != "auto",
+            "user_set": bool(first_rec.manual or second_rec.manual),
             "id": str(id_row.id),
             "duration": duration_name,
         }
@@ -501,8 +502,12 @@ def _dashboard_apply_plan_state(
         if slot_local < current_hour or slot_local >= window_end:
             continue
 
-        # Show the full price (tariffs, fees and VAT) the planner optimises.
-        raw_price_ore = point.price_with_fees_ore_per_kwh
+        # Show the full price (tariffs, fees and VAT) the planner optimises, or, when
+        # chosen in the settings, the electricity price without transport and fees.
+        if settings.show_price_with_fees:
+            raw_price_ore = point.price_with_fees_ore_per_kwh
+        else:
+            raw_price_ore = point.price_without_fees_ore_per_kwh
         if raw_price_ore is None:
             raw_price_ore = point.price_ore_per_kwh
         normalized_prices[slot_local] = float(raw_price_ore)
@@ -616,6 +621,9 @@ def _dashboard_apply_plan_state(
                 wrapper_classes += " manual-first"
             if manual_second:
                 wrapper_classes += " manual-second"
+            # is-manual-action stripes every non-auto action; is-user-set marks a manual override.
+            if hour_info and hour_info.get("user_set"):
+                wrapper_classes += " is-user-set"
             price_value_html = "" if is_dummy else f'\t\t\t\t\t\t\t\t\t<span class="bar-value">{price_text}</span>'
             bars.append(
                 "\n".join(
@@ -835,6 +843,9 @@ async def lifespan(_: FastAPI):
     saved_dummy_prices = AppSettingsRepository.get_bool("allow_dummy_prices")
     if saved_dummy_prices is not None:
         settings.allow_dummy_prices = saved_dummy_prices
+    saved_price_with_fees = AppSettingsRepository.get_bool("show_price_with_fees")
+    if saved_price_with_fees is not None:
+        settings.show_price_with_fees = saved_price_with_fees
     PriceRepository.clean_stale_dummy_prices()
     await _discover_battery_capacity()
     scheduler.start()
@@ -1453,6 +1464,16 @@ async def dashboard_settings_action(request: Request) -> dict[str, object]:
             "enabled": settings.allow_dummy_prices,
             "deleted_prices": deleted_prices,
         }
+    if action == "price-fees-status":
+        return {"ok": True, "action": action, "enabled": settings.show_price_with_fees}
+    if action == "set-price-fees":
+        enabled = payload.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HTTPException(status_code=400, detail="enabled must be a boolean")
+        AppSettingsRepository.set_bool("show_price_with_fees", enabled)
+        settings.show_price_with_fees = enabled
+        logger.info("Dashboard prices shown %s transport and fees", "with" if enabled else "without")
+        return {"ok": True, "action": action, "enabled": settings.show_price_with_fees}
     if action == "fetch-prices":
         if not claude_configured():
             count = await scheduler.manual_fetch_prices()

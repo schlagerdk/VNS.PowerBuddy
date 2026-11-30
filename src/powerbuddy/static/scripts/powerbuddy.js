@@ -41,6 +41,50 @@
 		})();
 
 		(function () {
+			const legend = document.getElementById('pbChartLegendPlanned');
+			if (legend) legend.hidden = !document.querySelector('.bar-wrapper.is-manual-action');
+		})();
+
+		(function () {
+			const outlook = document.getElementById('pbPriceOutlook');
+			const chart = document.getElementById('priceChart');
+			if (!outlook || !chart) return;
+			const slots = Array.from(chart.querySelectorAll('.bar-wrapper'))
+				.filter((bar) => !bar.classList.contains('is-dummy'))
+				.map((bar) => ({
+					start: bar.getAttribute('data-start-time') || '',
+					day: bar.getAttribute('data-day') || '',
+					category: bar.getAttribute('data-category') || 'medium',
+					price: Number(bar.getAttribute('data-price')) / 100
+				}))
+				.filter((slot) => slot.start && Number.isFinite(slot.price));
+			const current = (chart.getAttribute('data-current-start-time') || '').trim();
+			const currentIndex = slots.findIndex((slot) => slot.start === current);
+			const ahead = slots.slice(currentIndex >= 0 ? currentIndex : 0);
+			if (ahead.length < 2) return;
+
+			const lowest = ahead.reduce((best, slot) => (slot.price < best.price ? slot : best));
+			const highest = ahead.reduce((best, slot) => (slot.price > best.price ? slot : best));
+			const picks = { next: ahead[1], low: lowest, high: highest };
+
+			function timeText(slot) {
+				const match = /T(\d{2})\.(\d{2})/.exec(slot.start);
+				const time = match ? `${match[1]}:${match[2]}` : '';
+				return pbT(slot.day === 'tomorrow' ? 'hero.outlook.atTomorrow' : 'hero.outlook.at', { time: time });
+			}
+
+			Object.keys(picks).forEach((key) => {
+				const slot = picks[key];
+				const item = outlook.querySelector(`[data-outlook="${key}"]`);
+				if (!item || !slot) return;
+				item.setAttribute('data-category', slot.category);
+				item.querySelector('.pb-price-outlook-price').textContent = `${pbDecimal(slot.price.toFixed(2))} kr`;
+				item.querySelector('.pb-price-outlook-meta').textContent = timeText(slot);
+			});
+			outlook.hidden = false;
+		})();
+
+		(function () {
 			const chart = document.getElementById("priceChart");
 			if (!chart) return;
 
@@ -389,6 +433,11 @@
 			const closeBtn = document.getElementById('pbActionModalClose');
 			const slot = document.getElementById('pbActionSlot');
 			const currentActionChip = document.getElementById('pbCurrentActionChip');
+			const actionHero = document.getElementById('pbActionHero');
+			const actionDay = document.getElementById('pbActionDay');
+			const actionPrice = document.getElementById('pbActionPrice');
+			const actionCategory = document.getElementById('pbActionCategory');
+			const actionManualChip = document.getElementById('pbActionManualChip');
 			const status = document.getElementById('pbActionModalStatus');
 			const loginPanel = document.getElementById('pbActionLoginPanel');
 			const editorPanel = document.getElementById('pbActionEditorPanel');
@@ -988,11 +1037,32 @@
 			}
 
 			function setSlotCategory(categoryName) {
-				if (!slot) return;
-				slot.classList.remove('low', 'medium', 'high', 'peak');
+				const target = actionHero || slot;
+				if (!target) return;
+				target.classList.remove('low', 'medium', 'high', 'peak');
 				const normalized = (categoryName || '').toLowerCase();
-				if (normalized === 'low' || normalized === 'medium' || normalized === 'high' || normalized === 'peak') {
-					slot.classList.add(normalized);
+				const known = normalized === 'low' || normalized === 'medium' || normalized === 'high' || normalized === 'peak';
+				if (known) target.classList.add(normalized);
+				if (actionCategory) actionCategory.textContent = known ? pbT(`category.label.${normalized}`) : '';
+			}
+
+			function renderActionHero(target) {
+				const m = /^(\d{1,2})[.:](\d{2})/.exec(activeSlotLabel || '');
+				if (slot) {
+					slot.textContent = m
+						? `${m[1].padStart(2, '0')}.00–${String((Number(m[1]) + 1) % 24).padStart(2, '0')}.00`
+						: (activeSlotLabel || '–');
+				}
+				if (actionDay) {
+					const day = target ? (target.getAttribute('data-day') || '') : '';
+					actionDay.textContent = day === 'tomorrow' ? pbT('action.tomorrow') : (day === 'today' ? pbT('action.today') : '');
+					actionDay.hidden = !day;
+				}
+				if (actionPrice) {
+					actionPrice.textContent = Number.isFinite(activePrice) ? `${pbDecimal(activePrice.toFixed(2))} kr` : '–';
+				}
+				if (actionManualChip) {
+					actionManualChip.hidden = !(target && target.classList.contains('is-user-set'));
 				}
 			}
 
@@ -1202,7 +1272,7 @@
 					const authorized = await requestAuthStatus();
 					if (authorized) {
 						showEditorPanel();
-						setStatus(pbT('action.hintEditor'), false);
+						setStatus('', false);
 					} else {
 						showLoginPanel();
 						setStatus(pbT('action.hintLogin'), false);
@@ -1234,9 +1304,7 @@
 				setSelectedOther(activeOther);
 				setSelectedDuration(currentDuration);
 				setCurrentActionChip(barFirstAction, barSecondAction);
-				if (slot) {
-					slot.textContent = pbT('action.slot', { slot: actionLabel || '-' });
-				}
+				renderActionHero(actionTargets.find((t) => (t.getAttribute('data-start-time') || '') === activeStartTime) || null);
 				setSlotCategory(activeCategory);
 				updateActionChoicesLayout();
 				modal.classList.add('open');
@@ -1274,7 +1342,8 @@
 					const durationName = target.getAttribute('data-action-duration') || 'full';
 					const category = (target.getAttribute('data-category') || '').toLowerCase();
 					const priceRaw = target.getAttribute('data-price') || '';
-					const priceValue = Number.parseFloat(priceRaw);
+					// data-price is in øre per kWh; the modal and its confirmations work in kr.
+					const priceValue = Number.parseFloat(priceRaw) / 100;
 					openModal(actionId, startTime, actionLabel, firstAction, secondAction, durationName, category, priceValue);
 				};
 
@@ -1581,6 +1650,7 @@
 			}
 			const settingsActions = Array.from(document.querySelectorAll('[data-settings-action]'));
 			const dummyPricesToggle = document.getElementById('pbDummyPricesToggle');
+			const priceFeesToggle = document.getElementById('pbPriceFeesToggle');
 			const languageFlags = Array.from(document.querySelectorAll('.pb-language-flag'));
 			const claudeForm = document.getElementById('pbClaudeForm');
 			const claudeKeyInput = document.getElementById('pbClaudeKey');
@@ -1805,7 +1875,7 @@
 				if (isAuthorized) {
 					menuIcon.innerHTML = '<span class="pb-menu-button-lines"><span></span><span></span><span></span></span>';
 				} else {
-					menuIcon.textContent = '🔒';
+					menuIcon.innerHTML = '<svg class="pb-menu-lock-icon" viewBox="0 0 24 24"><use href="#pb-i-lock"></use></svg>';
 				}
 			}
 
@@ -1868,6 +1938,7 @@
 				document.body.classList.add('pb-modal-open');
 				if (settingsStatus) settingsStatus.textContent = '';
 				loadDummyPriceSetting();
+				loadPriceFeesSetting();
 				loadLanguageSetting();
 				loadClaudeSetting();
 			}
@@ -1904,6 +1975,21 @@
 						: pbT('settings.loadFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
 				} finally {
 					dummyPricesToggle.disabled = false;
+				}
+			}
+
+			async function loadPriceFeesSetting() {
+				if (!priceFeesToggle || !isAuthorized) return;
+				priceFeesToggle.disabled = true;
+				try {
+					const data = await postSettingsAction({ action: 'price-fees-status' });
+					priceFeesToggle.checked = Boolean(data.enabled);
+				} catch (error) {
+					if (settingsStatus) settingsStatus.textContent = error && error.message === 'unauthorized'
+						? pbT('common.sessionExpired')
+						: pbT('settings.loadFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
+				} finally {
+					priceFeesToggle.disabled = false;
 				}
 			}
 
@@ -2248,6 +2334,21 @@
 				});
 			}
 
+			// Close the menu on a press anywhere outside it. pointerdown, not click: iOS Safari
+			// does not send clicks on plain page elements to the document.
+			document.addEventListener('pointerdown', (event) => {
+				if (!menuPanel || !menuPanel.classList.contains('open')) return;
+				const target = event.target;
+				if (menuPanel.contains(target) || (menuButton && menuButton.contains(target))) return;
+				closeMenuPanel();
+			});
+
+			document.addEventListener('keydown', (event) => {
+				if (event.key !== 'Escape' || !menuPanel || !menuPanel.classList.contains('open')) return;
+				closeMenuPanel();
+				if (menuButton) menuButton.focus();
+			});
+
 			logFilterButtons.forEach((button) => {
 				button.addEventListener('click', () => {
 					setLogFilter(button.getAttribute('data-log-filter') || 'all');
@@ -2315,6 +2416,27 @@
 			if (claudeRemoveButton) {
 				claudeRemoveButton.addEventListener('click', () => {
 					if (window.confirm(pbT('settings.claude.removeConfirm'))) saveClaudeKey('');
+				});
+			}
+
+			if (priceFeesToggle) {
+				priceFeesToggle.addEventListener('change', async () => {
+					if (!isAuthorized) return;
+					const enabled = priceFeesToggle.checked;
+					priceFeesToggle.disabled = true;
+					try {
+						const data = await postSettingsAction({ action: 'set-price-fees', enabled });
+						priceFeesToggle.checked = Boolean(data.enabled);
+						if (settingsStatus) settingsStatus.textContent = '';
+						// The chart is rendered on the server: reload to show the chosen prices.
+						window.setTimeout(() => window.location.reload(), 250);
+					} catch (error) {
+						priceFeesToggle.checked = !enabled;
+						priceFeesToggle.disabled = false;
+						if (settingsStatus) settingsStatus.textContent = error && error.message === 'unauthorized'
+							? pbT('common.sessionExpired')
+							: pbT('settings.saveFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
+					}
 				});
 			}
 
@@ -2861,12 +2983,18 @@
 				const gridNetDisplay = isBackupMode ? '' : (gridPowerW === 0 ? '–' : `${gridArrow} ${formatPower(Math.abs(gridPowerW))}`);
 
 				setText('pbNetValue', gridNetDisplay);
-				setText('pbNetIcon', isBackupMode ? '🏝️' : '🔌');
+				const netIcon = document.getElementById('pbNetIcon');
+				if (netIcon) netIcon.setAttribute('href', isBackupMode ? '#pb-i-grid-off' : '#pb-i-grid');
 				setText('pbNetMeta', gridLabel);
 				const netMeta = document.getElementById('pbNetMeta');
 				if (netMeta) netMeta.classList.toggle('is-backup-mode', isBackupMode);
 				setText('pbSolarValue', formatPower(Math.max(0, pvPowerW)));
 				setText('pbConsumptionValue', formatPower(Math.max(0, loadPowerW)));
+				const batteryLevel = document.querySelector('#pbBatteryStat .pb-battery-level');
+				if (batteryLevel && Number.isFinite(batterySoc)) {
+					const soc = Math.min(100, Math.max(0, batterySoc));
+					batteryLevel.setAttribute('width', (12.7 * Math.max(soc, 4) / 100).toFixed(2));
+				}
 				renderBatteryPrimaryValue();
 
 				setText('pbNetBadgeValue', gridNetDisplay);

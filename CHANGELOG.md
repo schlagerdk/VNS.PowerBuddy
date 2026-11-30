@@ -4,6 +4,32 @@ All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and publishe
 
 ## 1.0.28 (unreleased)
 
+### Changed
+- The energy tiles (grid, solar, consumption, battery) use matching line icons in tinted chips instead of emojis.
+  Each tile takes the colour of its state (buying/selling, charging/discharging), and the battery icon fills with
+  the charge level. The grid icon changes to an unplugged one in backup mode, and the login button shows a drawn
+  padlock.
+- On wider screens the price card shows the next slot, the cheapest and the priciest slot ahead, each with its
+  time and price colour. The phone view is unchanged in height, so it still fits an iPhone screen without scrolling.
+- The chart shows the Auto icons more quietly so charge, hold and discharge stand out, gives the price labels more
+  room, and explains the hatching ("Planned action") on wider screens.
+- The action dialog opens with the hour, day, price and price level at the top, and marks an hour you have set yourself.
+  The four actions are cards with matching icons and a short description each. The action in force is marked "Now"
+  instead of looking disabled. Full or half hours is a segmented control, and the save button has an icon.
+
+### Added
+- A setting to show prices with or without transport and fees (network tariff, Energinet, electricity tax).
+  Without them the chart shows the electricity price with VAT, as the supplier's app does. The planner always
+  uses the full price.
+
+### Fixed
+- Energinet's tariffs default to the 2026 rate of 11.5 øre/kWh excl. VAT (transmission network tariff 4.3 +
+  system tariff 7.2). The old default of 6.0 øre made every price about 7 øre too low.
+- `.env.example` documents `POWERBUDDY_PRICE_SUPPLIER_MARKUP_ORE`.
+- The menu closes when you tap or click anywhere outside it, and with Escape.
+- The action dialog's confirmations used the hour's price in øre as if it were kroner, so they showed a price 100
+  times too high, and the warning about discharging at a cheap price could never appear.
+
 ### Docs
 - Added this changelog, with the history of every release so far.
 

@@ -2,7 +2,7 @@
   "runtime": {
     "network_owner": "Radius Elnet A/S",
     "network_code": "DT_C_01",
-    "energinet_ore_flat": 7.5,
+    "energinet_ore_flat": 11.5,
     "elafgift_ore_flat": 0.8,
     "vat_factor": 1.25
   },

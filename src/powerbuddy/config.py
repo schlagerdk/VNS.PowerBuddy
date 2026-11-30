@@ -603,9 +603,10 @@ class Settings(BaseSettings):
         default="DT_C_01",
         alias="POWERBUDDY_TARIFF_NETWORK_CODE",
     )
-    # Energinet system tariff — flat per kWh, approximate 2026 value (øre, excl. VAT)
+    # Energinet tariffs — flat per kWh (øre, excl. VAT). 2026: transmission network
+    # tariff 4.3 + system tariff 7.2 = 11.5 øre.
     tariff_energinet_ore: float = Field(
-        default=6.0,
+        default=11.5,
         alias="POWERBUDDY_TARIFF_ENERGINET_ORE",
     )
     # State electricity tax (elafgift) — flat per kWh (øre, excl. VAT). Temporarily
@@ -628,6 +629,13 @@ class Settings(BaseSettings):
     allow_provisional_plans: bool = Field(
         default=False,
         alias="POWERBUDDY_ALLOW_PROVISIONAL_PLANS",
+    )
+    # Dashboard display only: show prices with transport and fees (network tariff,
+    # Energinet, elafgift) or the electricity price alone (spot + supplier markup + VAT),
+    # as the supplier's app does. The planner always uses the full price.
+    show_price_with_fees: bool = Field(
+        default=True,
+        alias="POWERBUDDY_SHOW_PRICE_WITH_FEES",
     )
     # Manual control: allow fallback dummy prices when real prices are unavailable after 14:00.
     allow_dummy_prices: bool = Field(

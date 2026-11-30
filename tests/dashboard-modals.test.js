@@ -14,8 +14,9 @@ assert.ok(menuMarker >= 0 && start >= 0 && end > start, 'dashboard menu handler 
 const script = new vm.Script(source.slice(start, end + '\n\t\t})();'.length));
 
 class Element {
-	constructor(attributes = {}) {
+	constructor(attributes = {}, parent = null) {
 		this.attributes = attributes;
+		this.parent = parent;
 		this.listeners = {};
 		const styles = new Map();
 		this.style = {
@@ -48,6 +49,17 @@ class Element {
 		return this.attributes[name] ?? null;
 	}
 
+	contains(node) {
+		for (let current = node; current; current = current.parent) {
+			if (current === this) return true;
+		}
+		return false;
+	}
+
+	focus() {
+		this.focused = true;
+	}
+
 	click(target = this) {
 		for (const listener of this.listeners.click || []) listener({ target });
 	}
@@ -60,9 +72,15 @@ function dashboard() {
 	const logClose = new Element();
 	const settingsClose = new Element();
 	const loginClose = new Element();
-	const logMenu = new Element({ 'data-menu-action': 'logs' });
-	const settingsMenu = new Element({ 'data-menu-action': 'settings' });
+	const menuButton = new Element();
+	const menuPanel = new Element();
+	const logMenu = new Element({ 'data-menu-action': 'logs' }, menuPanel);
+	const settingsMenu = new Element({ 'data-menu-action': 'settings' }, menuPanel);
+	const page = new Element();
+	const documentListeners = {};
 	const elements = {
+		pbHeaderMenuButton: menuButton,
+		pbMenuPanel: menuPanel,
 		pbLogModal: logs,
 		pbLogModalClose: logClose,
 		pbSettingsModal: settings,
@@ -75,7 +93,12 @@ function dashboard() {
 		getElementById: (id) => elements[id] || null,
 		querySelectorAll: (selector) => selector === '[data-menu-action]' ? [logMenu, settingsMenu] : [],
 		querySelector: () => [logs, settings, login].find((item) => item.classList.contains('open')) || null,
-		addEventListener: () => {},
+		addEventListener: (type, listener) => {
+			(documentListeners[type] ||= []).push(listener);
+		},
+		dispatch: (type, event) => {
+			for (const listener of documentListeners[type] || []) listener(event);
+		},
 	};
 	const window = {
 		PB_LANG: 'da',
@@ -93,8 +116,31 @@ function dashboard() {
 		document, window, fetch, URL, URLSearchParams,
 		pbT: (key) => key,
 	});
-	return { logs, settings, login, logClose, settingsClose, logMenu, settingsMenu, document, window };
+	return { logs, settings, login, logClose, settingsClose, logMenu, settingsMenu, menuButton, menuPanel, page, document, window };
 }
+
+async function openMenu(ui) {
+	await new Promise((resolve) => setImmediate(resolve));
+	ui.menuButton.click();
+	assert.equal(ui.menuPanel.classList.contains('open'), true);
+}
+
+test('the menu closes on a press outside it and with Escape, not on a press inside it', async () => {
+	const ui = dashboard();
+	await openMenu(ui);
+	ui.document.dispatch('pointerdown', { target: ui.logMenu });
+	assert.equal(ui.menuPanel.classList.contains('open'), true);
+	ui.document.dispatch('pointerdown', { target: ui.menuButton });
+	assert.equal(ui.menuPanel.classList.contains('open'), true);
+	ui.document.dispatch('pointerdown', { target: ui.page });
+	assert.equal(ui.menuPanel.classList.contains('open'), false);
+	assert.equal(ui.menuButton.getAttribute('aria-expanded'), 'false');
+
+	await openMenu(ui);
+	ui.document.dispatch('keydown', { key: 'Escape' });
+	assert.equal(ui.menuPanel.classList.contains('open'), false);
+	assert.equal(ui.menuButton.focused, true);
+});
 
 test('log and settings stay open on backdrop clicks and close with their X', () => {
 	const ui = dashboard();
