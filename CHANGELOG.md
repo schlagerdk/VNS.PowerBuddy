@@ -2,6 +2,16 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.29 (unreleased)
+
+### Changed
+- Behind Cloudflare the visitor's address is read from `CF-Connecting-IP`, and only when the request comes from
+  Cloudflare. Logins and trusted IPs go by that one address.
+
+### Security
+- A made-up `X-Forwarded-For` header could pass as a trusted IP and open the dashboard without a login. The header is
+  now read from the nearest proxy outwards, and only past internal addresses.
+
 ## 1.0.28 (2026-11-30)
 
 ### Changed

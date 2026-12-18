@@ -70,6 +70,7 @@ from powerbuddy.services.tariff import tariff_service
 from powerbuddy.services import updater
 from powerbuddy.services.wattpilot import get_wattpilot_status
 from powerbuddy.services.weather import weather_forecast_service
+from powerbuddy.visitor_ip import visitor_ip
 
 
 logger = logging.getLogger(__name__)
@@ -143,49 +144,6 @@ class DashboardCookieOptions(TypedDict):
     secure: bool
     max_age: int
     path: str
-
-
-def _request_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").strip()
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first.startswith("::ffff:"):
-            first = first[7:]
-        return first
-    client_host = request.client.host if request.client else ""
-    if client_host.startswith("::ffff:"):
-        client_host = client_host[7:]
-    return client_host
-
-
-def _request_ip_candidates(request: Request) -> list[str]:
-    candidates: list[str] = []
-
-    forwarded = request.headers.get("x-forwarded-for", "").strip()
-    if forwarded:
-        for part in forwarded.split(","):
-            ip_text = part.strip()
-            if ip_text.startswith("::ffff:"):
-                ip_text = ip_text[7:]
-            if ip_text:
-                candidates.append(ip_text)
-
-    for header_name in ("x-real-ip", "x-client-ip"):
-        value = (request.headers.get(header_name) or "").strip()
-        if value.startswith("::ffff:"):
-            value = value[7:]
-        if value:
-            candidates.append(value)
-
-    direct_ip = _request_ip(request)
-    if direct_ip:
-        candidates.append(direct_ip)
-
-    unique: list[str] = []
-    for ip_text in candidates:
-        if ip_text not in unique:
-            unique.append(ip_text)
-    return unique
 
 
 def _dashboard_signing_secret() -> bytes:
@@ -336,8 +294,7 @@ def _dashboard_resolve_battery_link(*, authorized: bool, request: Request | None
     if not host:
         return "https://solarweb.com"
 
-    ip_candidates = _request_ip_candidates(request) if request is not None else []
-    if any(_dashboard_is_same_network(ip, host) for ip in ip_candidates):
+    if request is not None and _dashboard_is_same_network(visitor_ip(request), host):
         return f"https://{host}"
     return "https://solarweb.com"
 
@@ -773,18 +730,18 @@ def _dashboard_apply_plan_state(
 
 
 def _dashboard_is_authorized(request: Request) -> bool:
-    ip = _request_ip(request)
+    ip = visitor_ip(request)
     if _dashboard_is_trusted_ip(ip):
         return True
 
     cookie_name = settings.dashboard_session_cookie
     token = request.cookies.get(cookie_name, "")
-    return any(_dashboard_decode_token(token, candidate) for candidate in _request_ip_candidates(request))
+    return _dashboard_decode_token(token, ip)
 
 
 def _dashboard_has_login_session(request: Request) -> bool:
     token = request.cookies.get(settings.dashboard_session_cookie, "")
-    return any(_dashboard_decode_token(token, candidate) for candidate in _request_ip_candidates(request))
+    return _dashboard_decode_token(token, visitor_ip(request))
 
 
 async def _discover_battery_capacity() -> None:
@@ -1057,7 +1014,7 @@ async def dashboard(request: Request, secret: str | None = None) -> Response:
     html = _dashboard_apply_auth_state(html, authorized=is_authorized, request=request)
 
     response = HTMLResponse(content=html)
-    ip = _request_ip(request)
+    ip = visitor_ip(request)
     if secret_is_valid:
         token = _dashboard_encode_token(ip)
         response.set_cookie(
@@ -1229,7 +1186,7 @@ async def dashboard_auth_status(request: Request) -> dict[str, object]:
         "ok": True,
         "authorized": authorized,
         "battery_link": _dashboard_resolve_battery_link(authorized=authorized, request=request),
-        "ip": _request_ip(request),
+        "ip": visitor_ip(request),
     }
 
 
@@ -1303,7 +1260,7 @@ async def dashboard_auth_login(request: Request) -> JSONResponse:
     if not _dashboard_is_password_valid(submitted_password):
         raise HTTPException(status_code=401, detail="Invalid password")
 
-    ip = _request_ip(request)
+    ip = visitor_ip(request)
     token = _dashboard_encode_token(ip)
     response = JSONResponse(
         {
