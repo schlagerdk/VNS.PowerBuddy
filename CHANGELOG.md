@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.29 (unreleased)
+## 1.0.29 (2026-12-18)
 
 ### Changed
 - Behind Cloudflare the visitor's address is read from `CF-Connecting-IP`, and only when the request comes from
