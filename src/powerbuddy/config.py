@@ -684,6 +684,10 @@ class Settings(BaseSettings):
         default="127.0.0.1,::1",
         alias="POWERBUDDY_DASHBOARD_TRUSTED_IPS",
     )
+    dashboard_trust_same_network: bool = Field(
+        default=False,
+        alias="POWERBUDDY_DASHBOARD_TRUST_SAME_NETWORK",
+    )
     dashboard_session_cookie: str = Field(
         default="powerbuddy_dashboard",
         alias="POWERBUDDY_DASHBOARD_SESSION_COOKIE",

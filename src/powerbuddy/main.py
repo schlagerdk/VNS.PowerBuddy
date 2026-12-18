@@ -50,6 +50,7 @@ from powerbuddy.schemas import (
     TariffHourOut,
 )
 from powerbuddy.services import half_hour
+from powerbuddy.services.home_network import home_network
 from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
 from powerbuddy.services.plan_processing import PreparedPlan
@@ -155,7 +156,11 @@ def _dashboard_is_trusted_ip(ip: str) -> bool:
     if not ip:
         return False
     trusted = settings.dashboard_trusted_ip_list
-    return ip in trusted
+    return ip in trusted or _dashboard_is_home_visitor(ip)
+
+
+def _dashboard_is_home_visitor(ip: str) -> bool:
+    return settings.dashboard_trust_same_network and home_network.contains(ip)
 
 
 def _dashboard_is_password_valid(password: str) -> bool:
@@ -294,8 +299,10 @@ def _dashboard_resolve_battery_link(*, authorized: bool, request: Request | None
     if not host:
         return "https://solarweb.com"
 
-    if request is not None and _dashboard_is_same_network(visitor_ip(request), host):
-        return f"https://{host}"
+    if request is not None:
+        ip = visitor_ip(request)
+        if _dashboard_is_same_network(ip, host) or _dashboard_is_home_visitor(ip):
+            return f"https://{host}"
     return "https://solarweb.com"
 
 
@@ -806,7 +813,10 @@ async def lifespan(_: FastAPI):
     PriceRepository.clean_stale_dummy_prices()
     await _discover_battery_capacity()
     scheduler.start()
+    home_network_task = asyncio.create_task(home_network.run()) if settings.dashboard_trust_same_network else None
     yield
+    if home_network_task is not None:
+        home_network_task.cancel()
     scheduler.shutdown()
 
 

@@ -11,7 +11,7 @@
 	<link rel="icon" type="image/png" sizes="16x16" href="/powerbuddy/static/favicon-16x16.png">
 	<link rel="icon" type="image/x-icon" href="/powerbuddy/static/favicon.ico">
 
-	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261130f" />
+	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261218a" />
 </head>
 <body class="">
 	<svg xmlns="http://www.w3.org/2000/svg" class="pb-icon-sprite" aria-hidden="true" focusable="false">
@@ -119,7 +119,7 @@
 			</div>
 
 			<div id="pbHeaderLoginModal" class="pb-log-modal" aria-hidden="true">
-				<div class="pb-log-modal-card" role="dialog" aria-modal="true" aria-labelledby="pbHeaderLoginTitle">
+				<div class="pb-log-modal-card pb-login-modal-card" role="dialog" aria-modal="true" aria-labelledby="pbHeaderLoginTitle">
 					<div class="pb-log-modal-head">
 						<div id="pbHeaderLoginTitle" class="pb-log-modal-title">{{t:login.title}}</div>
 						<button id="pbHeaderLoginClose" type="button" class="pb-log-modal-close" aria-label="{{t:login.close}}">&times;</button>
@@ -127,7 +127,7 @@
 					<div class="pb-log-modal-body">
 						<form id="pbHeaderLoginForm" class="pb-login-form">
 							<input id="pbHeaderLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" required />
-							<button id="pbHeaderLoginSubmit" type="submit" class="pb-login-submit">{{t:login.submit}}</button>
+							<button id="pbHeaderLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg>{{t:login.submit}}</button>
 						</form>
 						<div id="pbHeaderLoginStatus" class="pb-log-status" aria-live="polite"></div>
 					</div>
@@ -623,7 +623,7 @@
 				<div id="pbActionLoginPanel">
 					<form id="pbActionLoginForm" class="pb-login-form">
 						<input id="pbActionLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" required />
-						<button id="pbActionLoginSubmit" type="submit" class="pb-login-submit">{{t:login.submit}}</button>
+						<button id="pbActionLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg>{{t:login.submit}}</button>
 					</form>
 				</div>
 

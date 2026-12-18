@@ -2,6 +2,16 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.30 (unreleased)
+
+### Added
+- `POWERBUDDY_DASHBOARD_TRUST_SAME_NETWORK`: visitors on the same network as the server are logged in automatically,
+  also through Cloudflare, and the battery links to the inverter for them. Off by default.
+
+### Changed
+- The login dialog is as small as its content instead of as wide as the log, has no empty scrollbar track, and its
+  button has a padlock.
+
 ## 1.0.29 (2026-12-18)
 
 ### Changed

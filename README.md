@@ -231,6 +231,7 @@ Dashboard access configuration:
 - `POWERBUDDY_DASHBOARD_SECRET`: optional quick-login secret (`/dashboard?secret=...`).
 - `POWERBUDDY_DASHBOARD_PASSWORDS`: comma-separated dashboard passwords.
 - `POWERBUDDY_DASHBOARD_TRUSTED_IPS`: comma-separated IPs with automatic access. Behind a reverse proxy or Cloudflare this is the visitor's own address.
+- `POWERBUDDY_DASHBOARD_TRUST_SAME_NETWORK`: logs everyone on the server's own network in automatically, also when the site is behind Cloudflare (off by default). The server looks up its public address at Cloudflare every five minutes and compares it with the visitor's, so a changed address needs no setup. Leave it off on guest networks, and where the provider shares one public address between customers (CGNAT).
 - `POWERBUDDY_DASHBOARD_SESSION_COOKIE`: dashboard session cookie name.
 - `POWERBUDDY_DASHBOARD_SESSION_TTL_SECONDS`: dashboard session lifetime.
 - `POWERBUDDY_DASHBOARD_ICON_URL`, `POWERBUDDY_DASHBOARD_FAVICON_URL`, `POWERBUDDY_DASHBOARD_APPLE_TOUCH_ICON_URL`: icon asset paths. Leave empty to use packaged local defaults under `/powerbuddy/static/...`.

@@ -308,6 +308,24 @@
 			max-height: min(84dvh, 820px);
 		}
 
+		.pb-login-modal-card {
+			width: min(400px, calc(100vw - 24px));
+		}
+
+		.pb-login-modal-card .pb-log-modal-body {
+			padding: 18px;
+			overflow-y: auto;
+			scrollbar-gutter: auto;
+		}
+
+		.pb-login-modal-card .pb-log-status {
+			margin: 12px 0 0;
+		}
+
+		.pb-login-modal-card .pb-log-status:empty {
+			display: none;
+		}
+
 		.pb-settings-modal-card .pb-log-modal-head {
 			flex-shrink: 0;
 		}
@@ -2356,6 +2374,17 @@
 			cursor: pointer;
 			background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
 			color: #ecfdf5;
+		}
+
+		.pb-login-submit-icon {
+			width: 16px;
+			height: 16px;
+			margin-right: 8px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
 		}
 
 		.pb-login-submit[disabled] {
