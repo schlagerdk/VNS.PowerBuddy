@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.30 (unreleased)
+## 1.0.30 (2026-12-18)
 
 ### Added
 - `POWERBUDDY_DASHBOARD_TRUST_SAME_NETWORK`: visitors on the same network as the server are logged in automatically,
