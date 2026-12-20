@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from powerbuddy.config import Settings, settings
 from powerbuddy.models import PlanAction, PlannerKPI, PricePoint, SimulationPoint
 from powerbuddy.services import claude_planner as ai
-from powerbuddy.services.planner import DayPlanner, PlannerInput
+from powerbuddy.services.planner import DayPlanner, PlannerInput, is_winter_charge_floor
 from powerbuddy.services.scheduler import PowerBuddyScheduler
 
 
@@ -83,8 +83,8 @@ def mock_api(monkeypatch, response=None, status=200, error=None):
 
 def tool_response(value=None):
     return {
-        "stop_reason": "tool_use",
-        "content": [{"type": "tool_use", "name": "submit_plan", "input": value or proposal().model_dump()}],
+        "stop_reason": "end_turn",
+        "content": [{"type": "text", "text": json.dumps(value or proposal().model_dump())}],
     }
 
 
@@ -226,7 +226,10 @@ def test_request_includes_household_context_and_valid_plan(planning, monkeypatch
     assert "household" in body["system"] and "no private household data" not in body["system"]
     assert "test-key-not-real" not in json.dumps(body) + caplog.text
     assert requests[0].headers["x-api-key"] == "test-key-not-real"
-    assert body["tool_choice"] == {"type": "tool", "name": "submit_plan"}
+    # Structured outputs, as newer models do not take a forced tool choice; no constraint they reject
+    schema = body["output_config"]["format"]["schema"]
+    assert "tool_choice" not in body and "tools" not in body
+    assert "minItems" not in json.dumps(schema) and "minimum" not in json.dumps(schema)
     assert "accepted after local validation" in caplog.text
 
 
@@ -262,8 +265,7 @@ def test_public_only_request_when_household_context_disabled(planning, monkeypat
     assert set(public) == {"slots", "rules"}
     assert set(public["slots"][0]) == {"slot", "time", "spot_ore_per_kwh"}
     assert set(public["rules"]) == {
-        "winter", "winter_cheapest_hours", "winter_additional_night_hours",
-        "night_start_hour", "night_end_hour",
+        "winter", "winter_max_charge_hours", "night_start_hour", "night_end_hour",
     }
     assert "57.3" not in json.dumps(body)
     assert "99.7" not in json.dumps(body)
@@ -1156,7 +1158,7 @@ def test_key_excluded_from_settings_serialization_and_config():
     assert not any("api_key" in key.lower() for key in get_config())
 
 
-def test_real_winter_plan_keeps_additive_charge_floor(monkeypatch):
+def test_real_winter_plan_keeps_the_charge_floor(monkeypatch):
     monkeypatch.setattr(settings, "claude_api_key", SecretStr("test-key-not-real"))
     monkeypatch.setattr(settings, "winter_cheap_charge_hours", 4)
     monkeypatch.setattr(settings, "winter_additional_night_charge_hours", 2)
@@ -1184,8 +1186,10 @@ def test_real_winter_plan_keeps_additive_charge_floor(monkeypatch):
     result = asyncio.run(ai.plan_with_claude(
         planner, PlannerInput(day=day, price_points=points, start_soc=50.0),
     ))
+    local = planner.plan(PlannerInput(day=day, price_points=points, start_soc=50.0))
+    floor = {action.start_time.hour for action in local if is_winter_charge_floor(action)}
     charges = {action.start_time.hour for action in result if action.action == "charge"}
-    assert {2, 3, 6, 7, 12, 18}.issubset(charges)
+    assert floor and floor.issubset(charges)
 
 
 def test_outcomes_are_collected_per_day(planning, monkeypatch):

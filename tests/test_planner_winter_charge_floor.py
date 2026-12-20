@@ -8,13 +8,14 @@ import pytest
 from powerbuddy.config import settings
 from powerbuddy.models import PlanAction, PricePoint, SimulationPoint
 from powerbuddy.services.planning_sanity import apply_planning_sanity
+from powerbuddy.services.optimizer import charge_hours_needed
 from powerbuddy.services.planner import DayPlanner, PlannerInput, is_winter_charge_floor
 
 
 pytestmark = pytest.mark.usefixtures("isolated_forecasts")
 
 
-def test_winter_charge_floor_includes_global_and_additional_overnight_slots(monkeypatch):
+def test_winter_charge_floor_uses_the_cheapest_night_hours_it_takes_to_fill_the_battery(monkeypatch):
     planner = DayPlanner()
     monkeypatch.setattr(
         planner,
@@ -47,9 +48,13 @@ def test_winter_charge_floor_includes_global_and_additional_overnight_slots(monk
             start_soc=50.0,
         )
     )
-    charge_hours = {action.start_time.hour for action in actions if action.action == "charge"}
+    floor = {action.start_time.hour for action in actions if is_winter_charge_floor(action)}
+    needed = charge_hours_needed(planner, 50.0, 6)
 
-    assert {2, 3, 6, 7, 12, 18}.issubset(charge_hours)
+    # Half a battery takes fewer hours than the old fixed four plus two, and the night
+    # window comes first even when a daytime hour is cheaper.
+    assert 0 < needed < 6
+    assert floor == set(sorted(range(5), key=lambda hour: (prices[hour], hour))[:needed])
 
 
 def test_winter_charge_floor_survives_sanity(monkeypatch):
@@ -80,8 +85,8 @@ def test_winter_charge_floor_survives_sanity(monkeypatch):
     monkeypatch.setattr(planner, "resolve_hourly_consumption_profile", lambda day: ([1 / 24] * 24, "test"))
     monkeypatch.setattr(planner, "resolve_hourly_pv_profile", lambda day: ([0.0] * 24, "test"))
     actions = planner.plan(PlannerInput(day=day, price_points=points, start_soc=50.0))
-    required = {2, 3, 6, 7, 12, 13}
-    assert required.issubset({a.start_time.hour for a in actions if a.action == "charge"})
+    required = {a.start_time.hour for a in actions if is_winter_charge_floor(a)}
+    assert required and required <= {0, 1, 2, 3, 4}
 
     extra = next(action for action in actions if action.start_time.hour == 14)
     extra.action = "charge"
@@ -104,6 +109,8 @@ def test_winter_charge_floor_survives_sanity(monkeypatch):
 def test_winter_floor_in_remaining_day_uses_tariff_for_each_local_hour(monkeypatch):
     monkeypatch.setattr(settings, "winter_cheap_charge_hours", 4)
     monkeypatch.setattr(settings, "winter_additional_night_charge_hours", 2)
+    monkeypatch.setattr(settings, "winter_cheap_charge_night_start_hour", 8)
+    monkeypatch.setattr(settings, "winter_cheap_charge_night_end_hour", 14)
     day = date(2026, 11, 12)
     midnight = datetime.combine(day, datetime.min.time())
     levels = {8: 1.0, 9: 2.0, 10: 3.0, 11: 4.0, 12: 5.0, 13: 6.0}
@@ -124,8 +131,8 @@ def test_winter_floor_in_remaining_day_uses_tariff_for_each_local_hour(monkeypat
         day=day, price_points=points, start_soc=50.0, tariff_ore_per_hour=tariffs,
     ))
     floor = {a.start_time.hour for a in actions if is_winter_charge_floor(a)}
-    assert {10, 11, 12, 13}.issubset(floor)
-    assert not floor & {8, 9}
+    assert floor and floor <= {10, 11, 12, 13}
+    assert 10 in floor
 
 
 def test_winter_floor_does_not_force_evening_charging_after_the_night_window(monkeypatch):

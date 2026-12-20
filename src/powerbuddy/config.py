@@ -50,9 +50,10 @@ class Settings(BaseSettings):
     price_provider: str = Field(default="energidataservice", alias="POWERBUDDY_PRICE_PROVIDER")
     price_area: str = Field(default="DK2", alias="POWERBUDDY_PRICE_AREA")
     claude_api_key: SecretStr = Field(default=SecretStr(""), alias="POWERBUDDY_CLAUDE_API_KEY", exclude=True)
-    claude_model: str = Field(default="claude-sonnet-4-6", alias="POWERBUDDY_CLAUDE_MODEL")
+    claude_model: str = Field(default="claude-opus-5-5", alias="POWERBUDDY_CLAUDE_MODEL")
+    # Newer models think before they answer: give them time
     claude_timeout_seconds: float = Field(
-        default=45.0, gt=0, le=120, alias="POWERBUDDY_CLAUDE_TIMEOUT_SECONDS"
+        default=120.0, gt=0, le=300, alias="POWERBUDDY_CLAUDE_TIMEOUT_SECONDS"
     )
     # Send household context (consumption/PV forecast, SOC, tariffs, battery limits,
     # local plan and recent KPI history) so Claude has a realistic planning basis.
@@ -257,6 +258,8 @@ class Settings(BaseSettings):
         default=5,
         alias="POWERBUDDY_PRICE_RECHECK_INTERVAL_MINUTES",
     )
+    # A stored plan is made again when a fresh plan from current data is this much cheaper
+    replan_min_saving_ore: float = Field(default=50.0, ge=0, alias="POWERBUDDY_REPLAN_MIN_SAVING_ORE")
     # Planning horizon measured from "now".
     # Minimum practical value is 48h to keep a forward plan for the next 2 days.
     planning_horizon_hours: int = Field(
@@ -709,7 +712,14 @@ class Settings(BaseSettings):
         alias="POWERBUDDY_DASHBOARD_APPLE_TOUCH_ICON_URL",
     )
 
-    # Fronius Wattpilot Flex Pro status integration (optional).
+    # Fronius Wattpilot (optional): its local address and the password of its app. Both are set from the dashboard too.
+    wattpilot_host: str = Field(default="", alias="POWERBUDDY_WATTPILOT_HOST")
+    wattpilot_password: SecretStr = Field(
+        default=SecretStr(""), alias="POWERBUDDY_WATTPILOT_PASSWORD", exclude=True
+    )
+    # The power the car charges at, in kW: the dialog estimates energy and cost of a charging period from it
+    wattpilot_charge_kw: float = Field(default=11.0, gt=0, le=50, alias="POWERBUDDY_WATTPILOT_CHARGE_KW")
+    # Status only, from any endpoint with the charger's state as JSON; not used when the host is set.
     wattpilot_enabled: bool = Field(
         default=False,
         alias="POWERBUDDY_WATTPILOT_ENABLED",

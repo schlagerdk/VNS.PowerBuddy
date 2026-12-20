@@ -2,6 +2,51 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.31 (unreleased)
+
+### Added
+- The EV charger (Fronius Wattpilot) has its own card on the dashboard, with a live connection on the local network.
+- One-time charging: the car may charge in a chosen period, e.g. tomorrow 00:00-06:00, and not outside it. When the
+  period ends the car stays blocked, also the next night, until you allow it again or unplug it.
+- Charge now and stop, with a choice of charging mode (Standard or Eco) and of the ID chip the charging goes on.
+- The dialog opens on Charge now, with Plan beside it; it opens on Plan when there is a plan to change.
+- A plan can repeat on chosen weekdays, with the same period, mode, chip and max price. The dialog shows the price
+  and energy of its first charging and says what the next ones are built on; the car may not charge between them,
+  and Stop skips to the next one.
+- A charger that needs a chip or the app is not kept blocked after Stop or a plan's end: its session is ended, and
+  it waits for a chip again, so there is nothing to unblock. An open charger stays blocked until the car is unplugged.
+- The charger's address and password are set in the dashboard's settings and checked before they are saved.
+- The period is chosen on a small price chart from now to the end of tomorrow: drag across it, or tap the first and
+  the last hour, and move the start and end an hour at a time. It says how many hours it is and their average price.
+- Eco has a max price: the car charges only in the hours at or under it, by the dashboard's own prices with tariffs,
+  and the chart shows which hours those are. An hour whose price is not known does not stop the charging. With
+  Charge now, the chart shows the hours it will charge in.
+- The dialog estimates the energy and the cost of a period from the hours' prices and the car's charging power,
+  `POWERBUDDY_WATTPILOT_CHARGE_KW` (11 kW by default); with Charge now and Eco, of the next run of cheap hours.
+- The charger card shows the plan's mode and chip. A chip named after a car brand shows the brand's logo.
+- `?simulate=charging` (or `scheduled`, `price_wait`, `complete`) on the dashboard's address shows the charger card as it would look
+  then, without controlling anything.
+
+### Changed
+- The top of the dashboard is one surface instead of a row of boxes. On a wide screen the price, the energy and the
+  charger stand in one row; on a phone the price and the consumption share the top. The next, cheapest and priciest
+  price are gone from it, as the chart shows them.
+- The settings dialog is lower: its two switches stand side by side where there is room, and Escape closes it.
+- Pause always asks before it stops PowerBuddy, also while it only follows the plan.
+- The consumption says where most of the power comes from, in its colour (red from the grid, green from the battery,
+  yellow from the sun), and the solar panels whether they produce. The price has the colour of its bar in the chart.
+- Claude plans with `claude-opus-5-5` by default and answers through structured outputs, which newer models need
+  instead of a forced tool; the timeout is 120 seconds by default, as they think before they answer.
+- In winter the plan charges in only as many of the cheapest night hours as it takes to fill the battery at full
+  power (about four from empty), not always the four cheapest hours plus two more, and never charges a full battery.
+- A plan is made again when a fresh plan from current data, such as a newer consumption forecast or start SOC,
+  would cost at least `POWERBUDDY_REPLAN_MIN_SAVING_ORE` (50 øre by default) less. Before, a plan only changed when
+  the prices did, and tomorrow's plan from the afternoon kept holds the evening's data no longer supported.
+
+### Fixed
+- The battery capacity read from the inverter is kept, so a restart that cannot reach the inverter plans with the
+  real battery instead of the 13.8 kWh default.
+
 ## 1.0.30 (2026-12-18)
 
 ### Added

@@ -25,6 +25,26 @@ class AppSetting(Base):
     value: Mapped[str] = mapped_column(String(256))
 
 
+class ChargerControl(Base):
+    """What PowerBuddy has the EV charger do: one row, kept so it survives a restart."""
+
+    __tablename__ = "charger_control"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16), default="normal")
+    start_epoch: Mapped[float | None] = mapped_column(Float, nullable=True)
+    end_epoch: Mapped[float | None] = mapped_column(Float, nullable=True)
+    charge_mode: Mapped[int] = mapped_column(Integer, default=3)
+    chip: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Eco only: the highest price per kWh, in kr, the car charges at
+    max_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # A plan that repeats: the weekdays its window starts on, one bit each from Monday (1) to Sunday (64)
+    repeat_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    previous_charge_mode: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    seen_car: Mapped[bool] = mapped_column(Boolean, default=False)
+    expired: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class PowerSnapshot(Base):
     __tablename__ = "power_snapshots"
 

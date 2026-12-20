@@ -11,7 +11,7 @@
 	<link rel="icon" type="image/png" sizes="16x16" href="/powerbuddy/static/favicon-16x16.png">
 	<link rel="icon" type="image/x-icon" href="/powerbuddy/static/favicon.ico">
 
-	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261218a" />
+	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261221i" />
 </head>
 <body class="">
 	<svg xmlns="http://www.w3.org/2000/svg" class="pb-icon-sprite" aria-hidden="true" focusable="false">
@@ -46,6 +46,41 @@
 			<path d="M3 10.5 12 3l9 7.5"/>
 			<path d="M5 9v11h14V9"/>
 			<path d="M10 20v-6h4v6"/>
+		</symbol>
+		<symbol id="pb-i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="m15 6-6 6 6 6"/>
+		</symbol>
+		<symbol id="pb-i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="m9 6 6 6-6 6"/>
+		</symbol>
+		<symbol id="pb-i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+			<path d="M6 12h12"/>
+		</symbol>
+		<symbol id="pb-i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+			<path d="M12 6v12M6 12h12"/>
+		</symbol>
+		<symbol id="pb-i-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M5 19c0-8 5.5-13 15-14-.5 9.5-6 15-14 15"/><path d="M5 19c3-4 6-6.5 9.5-8"/>
+		</symbol>
+		<symbol id="pb-i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z"/>
+		</symbol>
+		<symbol id="pb-i-cancel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+		</symbol>
+		<symbol id="pb-i-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/>
+		</symbol>
+		<symbol id="pb-i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/>
+			<path d="M4 17.5v-4a2.5 2.5 0 0 1 2.5-2.5h11a2.5 2.5 0 0 1 2.5 2.5v4z"/>
+			<path d="M6 17.5v1.8M18 17.5v1.8M7.5 14.2h.01M16.5 14.2h.01"/>
+		</symbol>
+		<symbol id="pb-i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M13 3L5.5 13.5H11L10 21l8-10.5h-5.5z"/>
+		</symbol>
+		<symbol id="pb-i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<rect x="6" y="6" width="12" height="12" rx="2"/>
 		</symbol>
 		<symbol id="pb-i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 			<rect x="5" y="11" width="14" height="10" rx="2.5"/>
@@ -156,14 +191,16 @@
 								<span><strong>{{t:settings.refreshAndPlan.title}}</strong><small>{{t:settings.refreshAndPlan.desc}}</small></span>
 							</button>
 						</div>
-						<label class="pb-settings-toggle" for="pbPriceFeesToggle">
-							<span><strong>{{t:settings.priceFees.title}}</strong><small>{{t:settings.priceFees.desc}}</small></span>
-							<input id="pbPriceFeesToggle" type="checkbox" role="switch" />
-						</label>
-						<label class="pb-settings-toggle" for="pbDummyPricesToggle">
-							<span><strong>{{t:settings.dummyPrices.title}}</strong><small>{{t:settings.dummyPrices.desc}}</small></span>
-							<input id="pbDummyPricesToggle" type="checkbox" role="switch" />
-						</label>
+						<div class="pb-settings-toggles">
+							<label class="pb-settings-toggle" for="pbPriceFeesToggle">
+								<span><strong>{{t:settings.priceFees.title}}</strong><small>{{t:settings.priceFees.desc}}</small></span>
+								<input id="pbPriceFeesToggle" type="checkbox" role="switch" />
+							</label>
+							<label class="pb-settings-toggle" for="pbDummyPricesToggle">
+								<span><strong>{{t:settings.dummyPrices.title}}</strong><small>{{t:settings.dummyPrices.desc}}</small></span>
+								<input id="pbDummyPricesToggle" type="checkbox" role="switch" />
+							</label>
+						</div>
 						<div class="pb-settings-toggle pb-settings-language">
 							<span><strong>{{t:settings.language.title}}</strong></span>
 							<div id="pbLanguageFlags" class="pb-language-flags" role="radiogroup" aria-label="{{t:settings.language.title}}">
@@ -182,6 +219,17 @@
 								<button id="pbClaudeSave" type="submit" class="pb-claude-btn">{{t:settings.claude.save}}</button>
 								<button id="pbClaudeRemove" type="button" class="pb-claude-btn pb-claude-btn-secondary" hidden>{{t:settings.claude.remove}}</button>
 							</form>
+						</div>
+						<div id="pbChargerSetupBox" class="pb-settings-claude pb-charger-setup" hidden>
+							<div class="pb-settings-claude-head">
+								<span><strong>{{t:charger.settings.title}}</strong><small>{{t:charger.settings.desc}}</small></span>
+							</div>
+							<form id="pbChargerSetupForm" class="pb-claude-form" autocomplete="off">
+								<input id="pbChargerHost" type="text" class="pb-claude-input" placeholder="{{t:charger.settings.host}}" spellcheck="false" autocapitalize="off" aria-label="{{t:charger.settings.host}}" />
+								<input id="pbChargerPassword" type="password" class="pb-claude-input" placeholder="{{t:charger.settings.password}}" autocomplete="new-password" aria-label="{{t:charger.settings.password}}" />
+								<button id="pbChargerSave" type="submit" class="pb-claude-btn">{{t:settings.claude.save}}</button>
+							</form>
+							<div id="pbChargerSetupStatus" class="pb-charger-setup-status" aria-live="polite"></div>
 						</div>
 						<div id="pbSettingsStatus" class="pb-settings-status" aria-live="polite"></div>
 					</div>
@@ -204,23 +252,6 @@
 											<div class="pb-now-alert-text">{{t:alert.medium}}</div>
 										</div>
 									</div>
-								<div id="pbPriceOutlook" class="pb-price-outlook" hidden>
-									<div class="pb-price-outlook-item" data-outlook="next">
-										<span class="pb-price-outlook-label">{{t:hero.outlook.next}}</span>
-										<span class="pb-price-outlook-value"><span class="pb-price-outlook-dot"></span><span class="pb-price-outlook-price">–</span></span>
-										<span class="pb-price-outlook-meta">–</span>
-									</div>
-									<div class="pb-price-outlook-item" data-outlook="low">
-										<span class="pb-price-outlook-label">{{t:chart.cheapest}}</span>
-										<span class="pb-price-outlook-value"><span class="pb-price-outlook-dot"></span><span class="pb-price-outlook-price">–</span></span>
-										<span class="pb-price-outlook-meta">–</span>
-									</div>
-									<div class="pb-price-outlook-item" data-outlook="high">
-										<span class="pb-price-outlook-label">{{t:chart.priciest}}</span>
-										<span class="pb-price-outlook-value"><span class="pb-price-outlook-dot"></span><span class="pb-price-outlook-price">–</span></span>
-										<span class="pb-price-outlook-meta">–</span>
-									</div>
-								</div>
 								<div class="hero-energy-mobile ">
 									<span id="pbNetBadge" class="hero-energy-badge net net-export"><span class="badge-label">🔌 {{t:hero.netBadge}}</span> <span id="pbNetBadgeValue">&#x2191; 293 W</span></span>
 									<span class="hero-energy-badge solar"><span class="badge-label">☀️ {{t:hero.solarBadge}}</span> <span id="pbSolarBadgeValue">3,2 kW</span></span>
@@ -242,11 +273,13 @@
 							<div class="hero-energy-stat-icon"><span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-sun"></use></svg></span></div>
 							<div class="hero-energy-stat-label">{{t:hero.solar}}</div>
 							<div id="pbSolarValue" class="hero-energy-stat-value">3,2 kW</div>
+							<div id="pbSolarMeta" class="hero-energy-stat-meta">–</div>
 						</div>
 						<div class="hero-energy-stat consumption">
 							<div class="hero-energy-stat-icon"><span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-home"></use></svg></span></div>
 							<div class="hero-energy-stat-label">{{t:hero.consumption}}</div>
 							<div id="pbConsumptionValue" class="hero-energy-stat-value">2,8 kW</div>
+							<div id="pbConsumptionSource" class="pb-consumption-source">–</div>
 							<div id="pbEvInline" class="hero-energy-stat-ev-inline" style="display:none;">
 								<span class="hero-energy-stat-ev-icon" aria-hidden="true"><span class="pb-ev-car-icon"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M 20 55 L 25 45 L 35 40 L 65 40 L 75 45 L 80 55 L 80 70 L 75 75 L 25 75 L 20 70 Z" fill="#4caf50" stroke="#2e7d32" stroke-width="2"></path><path d="M 35 40 L 40 35 L 60 35 L 65 40" fill="#81c784" stroke="#2e7d32" stroke-width="1.5"></path><rect x="30" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><rect x="55" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><circle cx="30" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="70" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="30" cy="75" r="4" fill="#616161"></circle><circle cx="70" cy="75" r="4" fill="#616161"></circle><path d="M 50 25 L 45 35 L 50 35 L 47 45 L 55 35 L 50 35 Z" fill="#ffeb3b" stroke="#f9a825" stroke-width="1.5" opacity="0.9"></path></svg></span></span>
 								<span id="pbEvInlineValue" class="hero-energy-stat-ev-value">0,0 kW</span>
@@ -257,6 +290,20 @@
 							<div class="hero-energy-stat-label">{{t:hero.battery}}</div>
 							<div id="pbBatteryValue" class="hero-energy-stat-value">100%</div>
 							<div id="pbBatteryMeta" class="hero-energy-stat-meta">{{t:hero.standby}}</div>
+						</div>
+						<div id="pbCharger" class="pb-charger" data-state="offline" hidden>
+							<span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-car"></use></svg></span>
+							<div class="pb-charger-text" aria-live="polite">
+								<div class="pb-charger-label">{{t:charger.title}}</div>
+								<div id="pbChargerState" class="pb-charger-state">–</div>
+								<div id="pbChargerMeta" class="pb-charger-meta"></div>
+								<div id="pbChargerPlan" class="pb-charger-plan" hidden></div>
+							</div>
+							<div class="pb-charger-actions">
+								<button id="pbChargerEnd" type="button" class="pb-charger-btn pb-charger-end is-stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-stop"></use></svg><span>{{t:charger.stop}}</span></button>
+								<button id="pbChargerOpen" type="button" class="pb-charger-btn is-start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-bolt"></use></svg><span>{{t:charger.open}}</span></button>
+								<button id="pbChargerSetup" type="button" class="pb-charger-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg><span>{{t:charger.setup}}</span></button>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -593,6 +640,91 @@
 
 
 	</div>
+	<div id="pbChargerModal" class="pb-action-modal" aria-hidden="true">
+		<div class="pb-action-modal-card" role="dialog" aria-modal="true" aria-labelledby="pbChargerModalTitle">
+			<div class="pb-action-modal-head">
+				<div id="pbChargerModalTitle" class="pb-action-modal-title">{{t:charger.open}}</div>
+				<button id="pbChargerModalClose" type="button" class="pb-action-modal-close" aria-label="{{t:common.close}}">&times;</button>
+			</div>
+			<form id="pbChargerForm" class="pb-action-modal-body pb-charger-form">
+				<div class="pb-action-durations" role="group" aria-label="{{t:charger.when}}" data-charger-group="when">
+					<button type="button" class="pb-action-duration" data-value="now">{{t:charger.now}}</button>
+					<button type="button" class="pb-action-duration" data-value="once">{{t:charger.once}}</button>
+				</div>
+				<div id="pbChargerWindow" class="pb-charger-window">
+					<div id="pbChargerEnds" class="pb-charger-ends">
+						<div class="pb-charger-end-field">
+							<span class="pb-charger-end-label">{{t:charger.periodStart}}</span>
+							<div class="pb-charger-stepper">
+							<button type="button" class="pb-charger-step" data-step="start" data-by="-1" aria-label="{{t:charger.earlier}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-left"></use></svg></button>
+							<output id="pbChargerStartText"></output>
+							<button type="button" class="pb-charger-step" data-step="start" data-by="1" aria-label="{{t:charger.later}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-right"></use></svg></button>
+						</div>
+						</div>
+						<div class="pb-charger-end-field">
+							<span class="pb-charger-end-label">{{t:charger.periodEnd}}</span>
+							<div class="pb-charger-stepper">
+							<button type="button" class="pb-charger-step" data-step="end" data-by="-1" aria-label="{{t:charger.earlier}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-left"></use></svg></button>
+							<output id="pbChargerEndText"></output>
+							<button type="button" class="pb-charger-step" data-step="end" data-by="1" aria-label="{{t:charger.later}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-right"></use></svg></button>
+						</div>
+						</div>
+					</div>
+					<div class="pb-action-duration-label">{{t:charger.period}}</div>
+					<div class="pb-charger-chart" title="{{t:charger.pickHint}}">
+						<div id="pbChargerDays" class="pb-charger-days" aria-hidden="true"></div>
+						<div class="pb-charger-strip-wrap">
+							<div id="pbChargerHours" class="pb-charger-strip" aria-hidden="true"></div>
+							<div id="pbChargerLimitLine" class="pb-charger-limit-line" hidden></div>
+						</div>
+						<div id="pbChargerAxis" class="pb-charger-axis" aria-hidden="true"></div>
+					</div>
+					<div class="pb-charger-facts" aria-live="polite">
+						<div id="pbChargerFactWhen" class="pb-charger-fact"><span>{{t:charger.facts.hours}}</span><strong></strong><small></small></div>
+						<div id="pbChargerFactEnergy" class="pb-charger-fact"><span>{{t:charger.facts.energy}}</span><strong></strong><small></small></div>
+						<div id="pbChargerFactCost" class="pb-charger-fact"><span>{{t:charger.facts.cost}}</span><strong></strong><small></small></div>
+					</div>
+					<div id="pbChargerRepeatBox" class="pb-charger-repeat">
+						<label class="pb-settings-toggle" for="pbChargerRepeat">
+							<span><strong>{{t:charger.repeat}}</strong><small id="pbChargerRepeatText"></small></span>
+							<input id="pbChargerRepeat" type="checkbox" role="switch" />
+						</label>
+						<div id="pbChargerWeekdays" class="pb-charger-weekdays" role="group" aria-label="{{t:charger.repeat}}" hidden></div>
+						<div id="pbChargerRepeatNote" class="pb-charger-repeat-note" hidden></div>
+					</div>
+				</div>
+				<div>
+					<div class="pb-action-duration-label">{{t:charger.mode}}</div>
+					<div class="pb-action-durations" role="group" aria-label="{{t:charger.mode}}" data-charger-group="mode">
+						<button type="button" class="pb-action-duration" data-value="standard"><svg class="pb-charger-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-bolt"></use></svg><span>{{t:charger.standard}}</span></button>
+						<button type="button" class="pb-action-duration" data-value="eco"><svg class="pb-charger-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-leaf"></use></svg><span>{{t:charger.eco}}</span></button>
+					</div>
+				</div>
+				<div id="pbChargerLimit" class="pb-charger-limit" hidden>
+					<div class="pb-action-duration-label">{{t:charger.maxPrice}}</div>
+					<div class="pb-charger-limit-row">
+						<div class="pb-charger-stepper">
+							<button type="button" class="pb-charger-step" data-step="price" data-by="-1" aria-label="{{t:charger.lower}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-minus"></use></svg></button>
+							<output id="pbChargerMaxText"></output>
+							<button type="button" class="pb-charger-step" data-step="price" data-by="1" aria-label="{{t:charger.higher}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-plus"></use></svg></button>
+						</div>
+						<span id="pbChargerLimitNote" class="pb-charger-limit-note"></span>
+					</div>
+				</div>
+				<div>
+					<div class="pb-action-duration-label">{{t:charger.chip}}</div>
+					<div id="pbChargerChips" class="pb-charger-chips" role="group" aria-label="{{t:charger.chip}}"></div>
+				</div>
+				<div id="pbChargerHelp" class="pb-charger-help"></div>
+				<div id="pbChargerStatus" class="pb-action-status" aria-live="polite"></div>
+				<div class="pb-charger-form-actions">
+					<button id="pbChargerEndDialog" type="button" class="pb-charger-btn pb-charger-end is-stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-stop"></use></svg><span>{{t:charger.stop}}</span></button>
+					<button id="pbChargerSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-bolt"></use></svg><span id="pbChargerSubmitText">{{t:charger.schedule}}</span></button>
+				</div>
+			</form>
+		</div>
+	</div>
+
 	<div id="pbActionModal" class="pb-action-modal" aria-hidden="true">
 		<div class="pb-action-modal-card" role="dialog" aria-modal="true" aria-labelledby="pbActionModalTitle">
 			<div class="pb-action-modal-head">
@@ -736,6 +868,6 @@
 			</div>
 		</div>
 	</div>
-	<script src="/powerbuddy/static/scripts/powerbuddy.js?v=20261130f"></script>
+	<script src="/powerbuddy/static/scripts/powerbuddy.js?v=20261221j"></script>
 </body>
 </html>

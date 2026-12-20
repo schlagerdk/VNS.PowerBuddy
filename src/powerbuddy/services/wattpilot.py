@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from powerbuddy.config import settings
+from powerbuddy.services import charger
 
 
 logger = logging.getLogger(__name__)
@@ -149,4 +150,6 @@ _client = WattpilotClient()
 
 
 async def get_wattpilot_status() -> dict[str, Any]:
+    if charger.is_configured():
+        return charger.overview()
     return (await _client.get_status()).to_payload()

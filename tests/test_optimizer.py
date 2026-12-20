@@ -7,7 +7,7 @@ import pytest
 
 from powerbuddy.config import settings
 from powerbuddy.models import PlanAction, PricePoint
-from powerbuddy.services.optimizer import carry_over_value_ore_per_kwh, hold_min_gain_ore
+from powerbuddy.services.optimizer import charge_hours_needed, carry_over_value_ore_per_kwh, hold_min_gain_ore
 from powerbuddy.services.planner import DayPlanner, PlannerInput, SimulationInputs, is_winter_charge_floor
 
 DAY = date(2026, 11, 20)
@@ -68,8 +68,9 @@ def test_battery_that_covers_the_day_runs_auto_without_holds(planner):
 
     actions = planner.plan(data)
 
-    assert not [a.start_time.hour for a in actions if a.action == "hold"]
-    assert {a.start_time.hour for a in actions if a.action == "charge"} == {0, 1, 2, 3, 4}
+    # A hold between two night charging hours keeps what was just bought; never by day.
+    assert not [a.start_time.hour for a in actions if a.action == "hold" and a.start_time.hour >= 5]
+    assert {a.start_time.hour for a in actions if a.action == "charge"} <= {0, 1, 2, 3, 4}
 
 
 def test_short_battery_never_holds_in_expensive_hours(planner):
@@ -142,7 +143,33 @@ def test_winter_floor_charges_the_cheapest_hours(planner):
 
     floor = {a.start_time.hour for a in planner.plan(data) if is_winter_charge_floor(a)}
 
-    assert floor == {0, 1, 2, 3, 4}
+    # 15 % to full is 11.7 kWh: two hours at 6.8 kW, in the two cheapest night hours.
+    assert floor == {0, 3}
+
+
+@pytest.mark.parametrize(("start_soc", "hours"), [(5.0, 3), (50.0, 2), (90.0, 1), (100.0, 0)])
+def test_winter_floor_charges_only_the_hours_it_takes_to_fill_the_battery(planner, start_soc, hours):
+    data = PlannerInput(DAY, _points(WINTER_DAY_KR), start_soc=start_soc, simulation_inputs=_inputs(20.0))
+
+    floor = [a for a in planner.plan(data) if is_winter_charge_floor(a)]
+
+    assert charge_hours_needed(planner, start_soc, 6) == hours
+    assert 0 < len(floor) <= hours if hours else not floor
+    assert all(a.start_time.hour < 5 for a in floor)
+
+
+def test_winter_floor_never_charges_a_full_battery(planner):
+    # The night is cheap enough that a fixed count of floor hours would charge on at 100 %.
+    data = PlannerInput(DAY, _points(WINTER_DAY_KR), start_soc=60.0, simulation_inputs=_inputs(20.0))
+
+    actions = planner.plan(data)
+    simulation = planner.simulate(DAY, actions, 60.0, simulation_inputs=data.simulation_inputs)
+
+    soc = 60.0
+    for action, point in zip(actions, simulation):
+        if action.action == "charge":
+            assert soc < planner.max_soc - 0.5, f"{action.start_time:%H}: charges a full battery"
+        soc = point.projected_soc
 
 
 def test_full_battery_is_never_labelled_charge_outside_the_floor(planner):

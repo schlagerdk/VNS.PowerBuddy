@@ -28,6 +28,27 @@ class AppSettingsRepository:
                 setting.value = "true" if value else "false"
             session.commit()
 
+    @staticmethod
+    def get_float(key: str) -> float | None:
+        with SessionLocal() as session:
+            setting = session.get(AppSetting, key)
+            if setting is None:
+                return None
+            try:
+                return float(setting.value)
+            except ValueError:
+                return None
+
+    @staticmethod
+    def set_float(key: str, value: float) -> None:
+        with SessionLocal() as session:
+            setting = session.get(AppSetting, key)
+            if setting is None:
+                session.add(AppSetting(key=key, value=repr(float(value))))
+            else:
+                setting.value = repr(float(value))
+            session.commit()
+
 
 class PriceRepository:
     @staticmethod

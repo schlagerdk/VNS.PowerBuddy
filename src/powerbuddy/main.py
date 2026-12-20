@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import SecretStr
 
 from powerbuddy import __version__
-from powerbuddy.config import set_detected_battery_capacity_kwh, settings
+from powerbuddy.config import get_detected_battery_capacity_kwh, set_detected_battery_capacity_kwh, settings
 from powerbuddy.dashboard_ui import render_dashboard_html
 from powerbuddy.database import init_db
 from powerbuddy.i18n import normalize_language, t
@@ -49,7 +49,7 @@ from powerbuddy.schemas import (
     TariffOut,
     TariffHourOut,
 )
-from powerbuddy.services import half_hour
+from powerbuddy.services import charger, half_hour
 from powerbuddy.services.home_network import home_network
 from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
@@ -70,6 +70,7 @@ from powerbuddy.services.scheduler import PowerBuddyScheduler
 from powerbuddy.services.tariff import tariff_service
 from powerbuddy.services import updater
 from powerbuddy.services.wattpilot import get_wattpilot_status
+from powerbuddy.services.wattpilot_link import WattpilotError, check_login
 from powerbuddy.services.weather import weather_forecast_service
 from powerbuddy.visitor_ip import visitor_ip
 
@@ -751,6 +752,19 @@ def _dashboard_has_login_session(request: Request) -> bool:
     return _dashboard_decode_token(token, visitor_ip(request))
 
 
+_BATTERY_CAPACITY_SETTING = "battery_capacity_kwh"
+
+
+def _restore_battery_capacity() -> None:
+    """Use the last capacity read from the inverter until it is read again, never the 13.8 kWh default."""
+    saved = AppSettingsRepository.get_float(_BATTERY_CAPACITY_SETTING)
+    if saved is None or saved <= 0.0 or get_detected_battery_capacity_kwh() is not None:
+        return
+    set_detected_battery_capacity_kwh(saved)
+    scheduler.planner = DayPlanner()
+    logger.info("Battery capacity %.2f kWh restored from the last reading", saved)
+
+
 async def _discover_battery_capacity() -> None:
     global _battery_capacity_last_discovery_monotonic
     now_monotonic = time.monotonic()
@@ -783,6 +797,9 @@ async def _discover_battery_capacity() -> None:
     previous_capacity = float(settings.battery_capacity_kwh)
     set_detected_battery_capacity_kwh(capacity)
     current_capacity = float(settings.battery_capacity_kwh)
+    if current_capacity != AppSettingsRepository.get_float(_BATTERY_CAPACITY_SETTING):
+        # Kept so a restart that cannot reach the inverter plans with the real battery
+        AppSettingsRepository.set_float(_BATTERY_CAPACITY_SETTING, current_capacity)
     if abs(current_capacity - previous_capacity) > 1e-6:
         # Scheduler owns a long-lived planner instance created at import time.
         # Recreate it to use freshly detected battery capacity.
@@ -811,10 +828,14 @@ async def lifespan(_: FastAPI):
     if saved_price_with_fees is not None:
         settings.show_price_with_fees = saved_price_with_fees
     PriceRepository.clean_stale_dummy_prices()
+    _restore_battery_capacity()
     await _discover_battery_capacity()
     scheduler.start()
     home_network_task = asyncio.create_task(home_network.run()) if settings.dashboard_trust_same_network else None
+    charger.controller.price_at = _charger_hour_price
+    charger_task = asyncio.create_task(charger.run())
     yield
+    charger_task.cancel()
     if home_network_task is not None:
         home_network_task.cancel()
     scheduler.shutdown()
@@ -982,6 +1003,7 @@ async def dashboard(request: Request, secret: str | None = None) -> Response:
         payload["battery_min_soc"] = float(settings.battery_min_soc)
         payload["reserve_min_soc"] = float(settings.battery_min_soc)
         payload.update(await get_wattpilot_status())
+        payload["charger_can_control"] = _dashboard_is_authorized(request)
         return JSONResponse(jsonable_encoder(payload))
     if compat_action:
         return JSONResponse({"ok": False, "error": "unknown_action"}, status_code=400)
@@ -1376,6 +1398,78 @@ def _persist_env_value(key: str, value: str) -> None:
     os.replace(tmp_path, env_path)
 
 
+_CHARGER_HOST_PATTERN = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za-z0-9])?")
+
+
+async def _charger_hour_price(moment: float) -> float | None:
+    """The price in kr per kWh of the hour a moment is in, as the dashboard shows it; None when it is not known."""
+    hour = datetime.fromtimestamp(moment, timezone.utc).replace(minute=0, second=0, microsecond=0)
+    values: list[float] = []
+    for point in await get_prices(from_timestamp=hour, hours=1):
+        ts = point.timestamp if point.timestamp.tzinfo else point.timestamp.replace(tzinfo=ZoneInfo(settings.timezone))
+        source = (point.source or "").lower()
+        if ts.astimezone(timezone.utc).replace(minute=0, second=0) != hour or "dummy" in source or source == "missing":
+            continue
+        ore = point.price_with_fees_ore_per_kwh if settings.show_price_with_fees else point.price_without_fees_ore_per_kwh
+        values.append(float(ore if ore is not None else point.price_ore_per_kwh) / 100.0)
+    return sum(values) / len(values) if values else None
+
+
+async def _dashboard_charger_action(action: str, payload: dict[str, Any]) -> dict[str, Any]:
+    if action == "charger-setup":
+        await _save_charger_setup(payload)
+        return charger.details()
+    if action == "charger-status":
+        return charger.details()
+    try:
+        if action == "charger-stop":
+            await charger.controller.stop()
+        elif action == "charger-release":
+            await charger.controller.release()
+        elif action == "charger-start":
+            await charger.controller.start(*charger.parse_command(payload))
+        elif action == "charger-schedule":
+            start, end = charger.parse_time(payload.get("start")), charger.parse_time(payload.get("end"))
+            await charger.controller.schedule(start, end, *charger.parse_command(payload), charger.parse_repeat(payload))
+        else:
+            raise ValueError("invalid_action")
+    except ValueError as exc:
+        known = {"invalid_action", "invalid_mode", "invalid_chip", "invalid_window", "invalid_price", "invalid_repeat"}
+        raise HTTPException(status_code=400, detail=str(exc) if str(exc) in known else "invalid_window") from exc
+    except WattpilotError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return charger.details()
+
+
+async def _save_charger_setup(payload: dict[str, Any]) -> None:
+    host = str(payload.get("host") or "").strip()
+    password = str(payload.get("password") or "") or settings.wattpilot_password.get_secret_value()
+    if not host:
+        password = ""
+    elif not _CHARGER_HOST_PATTERN.fullmatch(host):
+        raise HTTPException(status_code=400, detail="invalid_host")
+    elif not password:
+        raise HTTPException(status_code=400, detail="password_missing")
+    # systemd and python-dotenv both read .env, and only agree on values without these
+    elif re.search(r"['\\\x00-\x1f]", password):
+        raise HTTPException(status_code=400, detail="password_characters")
+    else:
+        try:
+            await check_login(host, password)
+        except WattpilotError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    quoted = password if re.fullmatch(r"[A-Za-z0-9_.-]*", password) else f"'{password}'"
+    try:
+        _persist_env_value("POWERBUDDY_WATTPILOT_HOST", host)
+        _persist_env_value("POWERBUDDY_WATTPILOT_PASSWORD", quoted)
+    except OSError as exc:
+        logger.warning("Could not write the charger's details to .env: %s", type(exc).__name__)
+        raise HTTPException(status_code=500, detail="env_write_failed") from exc
+    settings.wattpilot_host, settings.wattpilot_password = host, SecretStr(password)
+    charger.reconfigure()
+    logger.info("Wattpilot %s from dashboard settings", "set up" if host else "removed")
+
+
 @app.post("/dashboard/settings/action", tags=["system"], summary="Run a manual dashboard maintenance action")
 @app.post("/powerbuddy/settings/action", tags=["system"], summary="Run a manual dashboard maintenance action via proxy")
 async def dashboard_settings_action(request: Request) -> dict[str, object]:
@@ -1384,6 +1478,8 @@ async def dashboard_settings_action(request: Request) -> dict[str, object]:
 
     payload = await request.json()
     action = str(payload.get("action") or "").strip().lower()
+    if action.startswith("charger-"):
+        return {"ok": True, "action": action, **(await _dashboard_charger_action(action, payload))}
     if action == "update-status":
         return {"ok": True, "action": action, **(await updater.check_for_update(force=bool(payload.get("force"))))}
     if action == "update-install":

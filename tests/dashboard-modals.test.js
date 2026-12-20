@@ -205,3 +205,25 @@ test('closing settings leaves the general lock in place while another modal is o
 	ui.logClose.click();
 	assert.equal(ui.document.body.classList.contains('pb-modal-open'), false);
 });
+
+test('Escape closes the open log, settings or login dialog, but not one under another dialog', () => {
+	const ui = dashboard();
+	for (const [modal, open] of [
+		[ui.logs, () => ui.logMenu.click()],
+		[ui.settings, () => ui.settingsMenu.click()],
+		[ui.login, () => ui.login.classList.add('open')],
+	]) {
+		open();
+		ui.document.dispatch('keydown', { key: 'Enter' });
+		assert.equal(modal.classList.contains('open'), true);
+		ui.document.dispatch('keydown', { key: 'Escape' });
+		assert.equal(modal.classList.contains('open'), false);
+	}
+
+	ui.settingsMenu.click();
+	const confirm = { classList: { contains: () => true } };
+	const all = ui.document.querySelectorAll;
+	ui.document.querySelectorAll = (selector) => selector === '.pb-action-modal.open' ? [confirm] : all(selector);
+	ui.document.dispatch('keydown', { key: 'Escape' });
+	assert.equal(ui.settings.classList.contains('open'), true);
+});

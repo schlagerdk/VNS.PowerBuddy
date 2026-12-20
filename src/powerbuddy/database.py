@@ -27,6 +27,11 @@ def init_db() -> None:
         names = {row[1] for row in cols}
         if "charge_power_w" not in names:
             conn.execute(text("ALTER TABLE plan_actions ADD COLUMN charge_power_w FLOAT"))
+        charger_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(charger_control)")).fetchall()}
+        if "max_price" not in charger_cols:
+            conn.execute(text("ALTER TABLE charger_control ADD COLUMN max_price FLOAT"))
+        if "repeat_days" not in charger_cols:
+            conn.execute(text("ALTER TABLE charger_control ADD COLUMN repeat_days INTEGER"))
 
         # Data migration: planner no longer emits "discharge". Keep manual discharge rows,
         # but convert non-manual legacy entries to "auto".

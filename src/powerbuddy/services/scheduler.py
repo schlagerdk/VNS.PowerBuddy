@@ -15,12 +15,21 @@ from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
 from powerbuddy.services.plan_processing import PreparedPlan
 from powerbuddy.services.planner import DayPlanner, PlannerInput
-from powerbuddy.services.claude_planner import claude_action_signatures, reconcile_outcome, select_plan_with_claude
+from powerbuddy.services.claude_planner import (
+    ProposalRejected,
+    _evaluate_locally,
+    claude_action_signatures,
+    reconcile_outcome,
+    select_plan_with_claude,
+)
 from powerbuddy.services.pricing import PricePoint, get_price_provider
 from powerbuddy.services.tariff import tariff_service
 from powerbuddy.services.weather import weather_forecast_service
 
 logger = logging.getLogger(__name__)
+
+# A stored plan is checked against a fresh one at most this often
+_STALE_CHECK_INTERVAL = timedelta(minutes=30)
 
 
 class PowerBuddyScheduler:
@@ -34,6 +43,7 @@ class PowerBuddyScheduler:
         self._last_intraday_replan_at: datetime | None = None
         self._last_executed_signature: tuple[str, str, str] | None = None
         self._last_executed_at: datetime | None = None
+        self._last_stale_check_at: datetime | None = None
 
     # ------------------------------------------------------------------
     # Helpers
@@ -175,24 +185,12 @@ class PowerBuddyScheduler:
         if planning_start is not None and lock_hours > 0:
             lock_end = planning_start + timedelta(hours=max(0, int(lock_hours)))
 
-        network_tariff = await tariff_service.get_network_tariff_24h()
-        tariff_24h = tariff_service.total_tariff_ore_24h(network_tariff)
-        weather_factors = await weather_forecast_service.get_hourly_pv_factor_24h(day)
         day_key = day.isoformat()
         manual_overrides: list[PlanAction] = []
         frozen_actions: list[PlanAction] = []
 
-        data = PlannerInput(
-            day=day,
-            price_points=prices,
-            start_soc=soc,
-            planning_start_time=planning_start,
-            tariff_ore_per_hour=tariff_24h,
-            pv_weather_factor_24h=weather_factors,
-            locally_protected_actions=manual_overrides + frozen_actions,
-            simulation_start_time=now_local if planning_start is not None else None,
-            next_day_price_points=released_next_day_prices(day),
-        )
+        data = await self._planner_input(day, prices, soc, planning_start, now_local)
+        weather_factors = data.pv_weather_factor_24h
         prepared: dict[int, tuple[list[PlanAction], PreparedPlan]] = {}
         context_refreshed = False
 
@@ -255,6 +253,81 @@ class PowerBuddyScheduler:
             else []
         )
         SimulationRepository.replace_points(day_key, simulation)
+
+    async def _planner_input(
+        self, day: date, prices: list[PricePoint], soc: float, planning_start: datetime | None, now_local: datetime,
+    ) -> PlannerInput:
+        network_tariff = await tariff_service.get_network_tariff_24h()
+        return PlannerInput(
+            day=day,
+            price_points=prices,
+            start_soc=soc,
+            planning_start_time=planning_start,
+            tariff_ore_per_hour=tariff_service.total_tariff_ore_24h(network_tariff),
+            pv_weather_factor_24h=await weather_forecast_service.get_hourly_pv_factor_24h(day),
+            locally_protected_actions=[],
+            simulation_start_time=now_local if planning_start is not None else None,
+            next_day_price_points=released_next_day_prices(day),
+        )
+
+    async def replan_if_stale(self, day: date) -> bool:
+        """Re-plan ``day`` when its stored plan is clearly dearer than a fresh plan from today's data.
+
+        A plan is otherwise only made again when prices change, so a plan made hours ago
+        keeps decisions that the newer consumption forecast or start SOC no longer support.
+        Days with a manual override, and days on dummy prices, are left as they are.
+        """
+        tz = ZoneInfo(settings.timezone)
+        now_local = datetime.now(tz).replace(tzinfo=None)
+        if day < now_local.date():
+            return False
+        prices = PriceRepository.get_by_day(day, settings.price_area)
+        if not prices or any(str(point.source).startswith("dummy") for point in prices):
+            return False
+        stored = self._dedupe_effective_actions(PlanRepository.get_plan(day.isoformat()))
+        if not stored or any(action.is_manual_override for action in stored):
+            return False
+
+        planning_start = None
+        if day == now_local.date():
+            planning_start = now_local.replace(minute=0, second=0, microsecond=0)
+            stored = [action for action in stored if self._naive_ts(action.end_time) > planning_start]
+            soc = await self._fetch_soc()
+        else:
+            soc = await self._resolve_start_soc_for_day(day)
+        if not stored:
+            return False
+
+        data = await self._planner_input(day, prices, soc, planning_start, now_local)
+        data.simulation_inputs = self.planner.capture_simulation_inputs(day)
+        fresh = self.planner.plan(data)
+        try:
+            stored_cost = _evaluate_locally(self.planner, data, stored).cost_ore
+            fresh_cost = _evaluate_locally(self.planner, data, fresh).cost_ore
+        except ProposalRejected as exc:
+            # Not comparable hour by hour (a half-hour plan, a changed day); left to the price checks
+            logger.debug("Plan for %s not compared with a fresh plan: %s", day, exc)
+            return False
+        saving = stored_cost - fresh_cost
+        if saving < float(settings.replan_min_saving_ore):
+            return False
+        logger.info("Plan for %s is %.0f øre dearer than a fresh plan from current data; re-planning", day, saving)
+        await self._plan_and_simulate(day, prices, soc)
+        return True
+
+    async def _replan_stale_days(self, days: list[date], skip: set[date]) -> None:
+        now = datetime.now()
+        last = getattr(self, "_last_stale_check_at", None)
+        if last is not None and now - last < _STALE_CHECK_INTERVAL:
+            return
+        self._last_stale_check_at = now
+        for day in days:
+            if day in skip:
+                continue
+            try:
+                await self.replan_if_stale(day)
+            except Exception:
+                logger.exception("Checking the plan for %s against a fresh plan failed", day)
 
     @staticmethod
     def _naive_ts(ts: datetime) -> datetime:
@@ -492,6 +565,7 @@ class PowerBuddyScheduler:
                 soc = await self._resolve_start_soc_for_day(day)
                 await self._plan_and_simulate(day, prices, soc)
                 planned_days.add(day)
+        await self._replan_stale_days(days_to_fetch, planned_days)
         return len(planned_days)
 
     async def manual_fetch_prices(self, replan_fetched: bool = False) -> int:

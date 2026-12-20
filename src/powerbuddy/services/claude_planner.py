@@ -112,11 +112,11 @@ async def verify_api_key(api_key: str) -> dict[str, object]:
 _SYSTEM_PUBLIC = """Propose an hourly battery schedule from public spot prices and general rules.
 Use charge for cheap grid charging, auto for normal solar/battery operation, and hold
 to preserve stored energy for more expensive hours. Minimize electricity cost; avoid
-unnecessary charging or holding. In winter, charge the cheapest hours plus additional
-cheap overnight hours as specified in the rules. Return every supplied slot exactly
+unnecessary charging or holding. In winter, charge in the cheapest night hours, never
+more than winter_max_charge_hours as specified in the rules. Return every supplied slot exactly
 once, using its slot index. You have no private household data. A local engine will
 apply consumption, solar forecasts, tariffs, state of charge and safety constraints.
-Call submit_plan with your proposal. Do not request private data or invoke other tools."""
+Answer with the proposal as the JSON object the response format describes, nothing else."""
 
 _SYSTEM_HOUSEHOLD = """You plan a home battery for one day, hour by hour, to minimize the household's
 total electricity cost. Actions per slot:
@@ -140,7 +140,8 @@ will actually be needed; hold only when the stored energy is worth clearly more 
 hours than now. Prefer auto. Avoid ending the day with less energy than the local plan.
 Slots marked locked are fixed locally and must keep the local action. Local charge
 slots are kept regardless. In winter, respect the cheap-hour charging rules.
-Return every slot exactly once, using its slot index, via submit_plan. A local engine
+Return every slot exactly once, using its slot index, as the JSON object the response
+format describes. A local engine
 simulates and only accepts changes that lower the simulated cost by a meaningful amount."""
 
 
@@ -158,6 +159,7 @@ class Proposal(BaseModel):
 class _ContentBlock(BaseModel):
     type: str
     name: str | None = None
+    text: str | None = None
     input: dict[str, object] | None = None
 
 
@@ -222,8 +224,8 @@ def _public_payload(data: PlannerInput) -> dict[str, object]:
         ],
         "rules": {
             "winter": data.day.month not in {5, 6, 7, 8, 9},
-            "winter_cheapest_hours": settings.winter_cheap_charge_hours,
-            "winter_additional_night_hours": settings.winter_additional_night_charge_hours,
+            "winter_max_charge_hours": max(0, int(settings.winter_cheap_charge_hours))
+            + max(0, int(settings.winter_additional_night_charge_hours)),
             "night_start_hour": settings.winter_cheap_charge_night_start_hour,
             "night_end_hour": settings.winter_cheap_charge_night_end_hour,
         },
@@ -348,33 +350,44 @@ def _planning_payload(
     return payload
 
 
+def _output_schema(schema: object) -> object:
+    """The proposal's JSON schema without the constraints structured outputs do not take; Proposal still checks them."""
+    if isinstance(schema, dict):
+        dropped = {"minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength", "title"}
+        return {key: _output_schema(value) for key, value in schema.items() if key not in dropped}
+    if isinstance(schema, list):
+        return [_output_schema(item) for item in schema]
+    return schema
+
+
+# Models that may decline a request for safety reasons, and then let the API answer with another model
+_FALLBACK_MODELS = {"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"}
+
+
 async def _request_proposal(payload: dict[str, object]) -> Proposal:
+    # Structured outputs: newer models do not take a forced tool choice, and every model takes this
+    body: dict[str, object] = {
+        "model": settings.claude_model,
+        "max_tokens": 16000,
+        "system": _SYSTEM_HOUSEHOLD if "household" in payload else _SYSTEM_PUBLIC,
+        "messages": [{"role": "user", "content": json.dumps(payload, allow_nan=False)}],
+        "output_config": {"format": {"type": "json_schema", "schema": _output_schema(Proposal.model_json_schema())}},
+    }
+    headers = {
+        "x-api-key": settings.claude_api_key.get_secret_value(),
+        "anthropic-version": "2023-06-01",
+    }
+    if settings.claude_model in _FALLBACK_MODELS:
+        headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+        body["fallbacks"] = "default"
     async with httpx.AsyncClient(timeout=settings.claude_timeout_seconds) as client:
-        response = await client.post(
-            "https://api.anthropic.com/v1/messages",
-            headers={
-                "x-api-key": settings.claude_api_key.get_secret_value(),
-                "anthropic-version": "2023-06-01",
-            },
-            json={
-                "model": settings.claude_model,
-                "max_tokens": 2048,
-                "system": _SYSTEM_HOUSEHOLD if "household" in payload else _SYSTEM_PUBLIC,
-                "messages": [{"role": "user", "content": json.dumps(payload, allow_nan=False)}],
-                "tools": [{
-                    "name": "submit_plan",
-                    "description": "Submit a complete hourly battery proposal for local validation.",
-                    "input_schema": Proposal.model_json_schema(),
-                }],
-                "tool_choice": {"type": "tool", "name": "submit_plan"},
-            },
-        )
+        response = await client.post("https://api.anthropic.com/v1/messages", headers=headers, json=body)
         response.raise_for_status()
         result = _Response.model_validate(response.json())
-    tools = [block for block in result.content if block.type == "tool_use"]
-    if result.stop_reason != "tool_use" or len(tools) != 1 or tools[0].name != "submit_plan":
+    texts = [block.text for block in result.content if block.type == "text" and block.text]
+    if result.stop_reason != "end_turn" or len(texts) != 1:
         raise ProposalRejected("missing or incomplete Claude proposal")
-    return Proposal.model_validate(tools[0].input)
+    return Proposal.model_validate(json.loads(texts[0]))
 
 
 def _map_candidate(

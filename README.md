@@ -23,7 +23,12 @@ GitHub About (short description):
 </p>
 
 <p align="center">
+  <img src="assets/screenshots/Charger.jpg" alt="PowerBuddy EV charger planning" width="49%" />
   <img src="assets/screenshots/Settings.jpg" alt="PowerBuddy settings and language" width="49%" />
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/Mobile.jpg" alt="PowerBuddy on a phone" width="30%" />
 </p>
 
 
@@ -45,7 +50,7 @@ Core capabilities:
 - Supports manual plan overrides through the API.
 - Keeps existing day plans stable unless changed manually.
 - Includes a native FastAPI dashboard (`/dashboard`) for live overview, plan edits, and execution control.
-- Optional Fronius Wattpilot Flex Pro charge-state display.
+- Optional Fronius Wattpilot control: live status, charge now, or allow charging once in a chosen period, with the charging mode and ID chip.
 - Winter rule: the four cheapest hours always charge, plus extra cheap hours in the overnight window.
 - Half-hour planning: each hour can hold one action or two different actions (first/second half), shown with split icons in the chart.
 - Multi-hour edits: choose whole hours and an end time in the planning dialog to apply one action to several consecutive hours, with a progress spinner while saving.
@@ -76,7 +81,9 @@ If you run a different hardware combination, validate in a test environment befo
 - `src/powerbuddy/main.py`: FastAPI application and endpoints.
 - `src/powerbuddy/services/scheduler.py`: Background jobs (price refresh, snapshots, execution).
 - `src/powerbuddy/dashboard_ui.py`: Dashboard HTML rendering and icon/asset injection.
-- `src/powerbuddy/services/wattpilot.py`: Optional Wattpilot Flex Pro status polling.
+- `src/powerbuddy/services/charger.py`: When the EV may charge, and what the charger card shows.
+- `src/powerbuddy/services/wattpilot_link.py`: Local WebSocket connection to a Fronius Wattpilot.
+- `src/powerbuddy/services/wattpilot.py`: Charger status for the dashboard.
 
 ## Quick Start
 
@@ -247,7 +254,14 @@ Dashboard language:
 - All UI labels live in `src/powerbuddy/locales/<code>.json` (`da.json` is the master and fallback for missing keys).
 - To add a language: copy `da.json` to `<code>.json`, translate the values (keep keys and `{placeholders}`), and add the env value to `_LANGUAGE_ALIASES` in `src/powerbuddy/i18n.py`. `tests/test_i18n.py` checks that all languages share the same keys.
 
-Fronius Wattpilot Flex Pro integration (optional):
+Fronius Wattpilot integration (optional):
+
+- `POWERBUDDY_WATTPILOT_HOST`: the charger's local address. The charger then has its own card on the dashboard.
+- `POWERBUDDY_WATTPILOT_PASSWORD`: the password of the Solar.wattpilot app. Both are easiest to set in the dashboard's settings.
+- One-time charging: outside the chosen period the car may not charge. When the period ends the car stays blocked until you allow it again or unplug it; then the charger follows its own rules.
+- PowerBuddy must be running to start and stop the charging. After a restart it carries on where it was.
+
+Status only, without a host:
 
 - `POWERBUDDY_WATTPILOT_ENABLED`: enable Wattpilot status polling (`true`/`false`).
 - `POWERBUDDY_WATTPILOT_STATUS_URL`: local Wattpilot endpoint that returns its current state.
@@ -284,8 +298,8 @@ create plan** always create a new plan through Claude (even when prices are unch
 **Fetch prices now** re-plans the fetched days through Claude, and all three report
 for how many days the AI proposal was accepted. Leave the key empty to
 use the local planner without an AI request.
-`POWERBUDDY_CLAUDE_MODEL` defaults to `claude-sonnet-4-6`;
-`POWERBUDDY_CLAUDE_TIMEOUT_SECONDS` defaults to 45 seconds. API calls incur costs.
+`POWERBUDDY_CLAUDE_MODEL` defaults to `claude-opus-5-5`;
+`POWERBUDDY_CLAUDE_TIMEOUT_SECONDS` defaults to 120 seconds, as newer models think before they answer. API calls incur costs.
 Verifying the key and model does not verify available API credit or spending limits.
 Never commit the key. It is masked in settings representations and excluded from
 settings serialization and `/config`.

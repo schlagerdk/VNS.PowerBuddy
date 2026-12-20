@@ -7,7 +7,8 @@ Dynamic programming over battery state of charge, using the very same step model
     -  value of energy still stored at the end of the horizon
 
 There are no heuristic penalties. The only hard rules are physical limits, manual or
-frozen intervals (kept exactly as they are) and the configured winter charge floor.
+frozen intervals (kept exactly as they are) and the winter charge floor: the cheapest night
+hours it takes to fill the battery, never one more.
 A ``hold`` is a bet on the forecast (it buys power now on the expectation that the
 battery would otherwise run out in a pricier hour), so it is only chosen when it saves
 more than ``POWERBUDDY_HOLD_MIN_GAIN_ORE`` per held hour; ties always prefer ``auto``.
@@ -93,16 +94,32 @@ def carry_over_value_ore_per_kwh(planner: DayPlanner, data: PlannerInput, points
     return max(0.0, cheapest * planner.charge_efficiency * planner.discharge_efficiency)
 
 
-def winter_floor_indices(planner: DayPlanner, data: PlannerInput, points: Sequence[PricePoint]) -> set[int]:
-    """Cheapest-hour charging floor for the non-summer season.
+def charge_hours_needed(planner: DayPlanner, start_soc: float, limit: int) -> int:
+    """Whole hours of charging at full power that fill the battery from ``start_soc``, at most ``limit``."""
+    soc = max(planner.min_soc, min(planner.max_soc, float(start_soc)))
+    hours = 0
+    while hours < limit and soc < planner.max_soc - 0.5:
+        soc_after, _ = planner.step("charge", soc, 0.0, 1.0, planner.charge_setpoint_w)
+        if soc_after <= soc:
+            break
+        soc = soc_after
+        hours += 1
+    return hours
 
-    Applies when the horizon contains the configured night window: the N cheapest slots
-    plus additional cheap night slots. A horizon that starts after the night window
+
+def winter_floor_indices(planner: DayPlanner, data: PlannerInput, points: Sequence[PricePoint]) -> set[int]:
+    """Cheap-hour charging floor for the non-summer season.
+
+    Applies when the horizon contains the configured night window: as many of the cheapest
+    night slots as it takes to fill the battery from the horizon's start SOC at full power,
+    never more than the configured winter hours. Only when the night has fewer slots than
+    that are the cheapest other slots used. A horizon that starts after the night window
     (an intraday replan) is not forced to charge in the evening.
     """
     if data.day.month in {5, 6, 7, 8, 9} or not points:
         return set()
-    count = max(0, min(len(points), int(settings.winter_cheap_charge_hours)))
+    limit = max(0, int(settings.winter_cheap_charge_hours)) + max(0, int(settings.winter_additional_night_charge_hours))
+    count = min(len(points), charge_hours_needed(planner, data.start_soc, limit))
     if not count:
         return set()
     night_start = int(settings.winter_cheap_charge_night_start_hour) % 24
@@ -115,11 +132,8 @@ def winter_floor_indices(planner: DayPlanner, data: PlannerInput, points: Sequen
         return set()
 
     levels = [_import_cost_ore(planner, data, point) for point in points]
-    ranked = sorted(range(len(points)), key=lambda idx: (levels[idx], idx))
-    selected = ranked[:count]
-    extra = max(0, int(settings.winter_additional_night_charge_hours))
-    selected += [idx for idx in ranked if in_night(idx) and idx not in selected][:extra]
-    return set(selected)
+    ranked = sorted(range(len(points)), key=lambda idx: (not in_night(idx), levels[idx], idx))
+    return set(ranked[:count])
 
 
 def _segments(
@@ -195,11 +209,11 @@ def optimize_day(planner: DayPlanner, data: PlannerInput) -> list[PlanAction]:
     def options(t: int, soc: float) -> tuple[str, ...]:
         if slots[t] and all(segment.fixed is not None for segment in slots[t]):
             return ("fixed",)
-        if t in floor:
-            return ("charge",)
         if soc >= planner.max_soc - 1e-6:
             # A full battery cannot charge; "charge" would just be a mislabelled hold.
             return ("auto", "hold")
+        if t in floor:
+            return ("charge",)
         return ("auto", "hold", "charge")
 
     hold_gain = hold_min_gain_ore()

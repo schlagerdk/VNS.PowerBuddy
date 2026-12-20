@@ -475,6 +475,18 @@
 			cursor: pointer;
 		}
 
+		/* Side by side where there is room for them; on a phone one under the other */
+		.pb-settings-toggles {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+			gap: 10px;
+			margin-top: 14px;
+		}
+
+		.pb-settings-toggles .pb-settings-toggle {
+			margin-top: 0;
+		}
+
 		.pb-settings-toggle strong,
 		.pb-settings-toggle small {
 			display: block;
@@ -491,12 +503,47 @@
 			font-weight: 400;
 		}
 
+		/* A switch, not a checkbox */
 		.pb-settings-toggle input {
-			width: 42px;
+			position: relative;
+			flex: 0 0 auto;
+			width: 40px;
 			height: 24px;
 			margin: 0;
-			accent-color: #36d1a5;
+			border: 1px solid rgba(148, 163, 184, 0.35);
+			border-radius: 999px;
+			background: rgba(15, 23, 42, 0.8);
+			-webkit-appearance: none;
+			appearance: none;
 			cursor: pointer;
+			transition: background 0.15s ease, border-color 0.15s ease;
+		}
+
+		.pb-settings-toggle input::before {
+			content: "";
+			position: absolute;
+			top: 3px;
+			left: 3px;
+			width: 16px;
+			height: 16px;
+			border-radius: 50%;
+			background: #94a3b8;
+			transition: transform 0.15s ease, background 0.15s ease;
+		}
+
+		.pb-settings-toggle input:checked {
+			border-color: #36d1a5;
+			background: rgba(54, 209, 165, 0.85);
+		}
+
+		.pb-settings-toggle input:checked::before {
+			background: #fff;
+			transform: translateX(16px);
+		}
+
+		.pb-settings-toggle input:focus-visible {
+			outline: 2px solid rgba(54, 209, 165, 0.6);
+			outline-offset: 2px;
 		}
 
 		.pb-settings-claude {
@@ -508,11 +555,26 @@
 			color: #e2e8f0;
 		}
 
+		/* The state stands beside the title, and the text under them has the whole width */
 		.pb-settings-claude-head {
-			display: flex;
-			align-items: flex-start;
-			justify-content: space-between;
-			gap: 12px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			column-gap: 12px;
+			align-items: start;
+		}
+
+		.pb-settings-claude-head > span:first-child {
+			display: contents;
+		}
+
+		.pb-settings-claude-head small {
+			grid-column: 1 / -1;
+		}
+
+		.pb-settings-claude-head .pb-claude-state {
+			grid-column: 2;
+			grid-row: 1;
+			justify-self: end;
 		}
 
 		.pb-settings-claude-head strong,
@@ -3866,81 +3928,6 @@
 			color: #e2e8f0;
 		}
 
-		/* Price card: what comes next, the cheapest and the priciest slot ahead */
-		.pb-price-outlook {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 8px;
-			width: min(100%, 440px);
-			margin: 18px auto 0;
-		}
-
-		.pb-price-outlook[hidden] {
-			display: none;
-		}
-
-		.pb-price-outlook-item {
-			--outlook-accent: var(--cat-medium-a);
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			gap: 3px;
-			padding: 9px 8px;
-			border-radius: 12px;
-			border: 1px solid var(--line);
-			background: rgba(15, 23, 42, 0.45);
-			min-width: 0;
-		}
-
-		.pb-price-outlook-item[data-category="low"] {
-			--outlook-accent: var(--cat-low-a);
-		}
-
-		.pb-price-outlook-item[data-category="high"] {
-			--outlook-accent: var(--cat-high-a);
-		}
-
-		.pb-price-outlook-item[data-category="peak"] {
-			--outlook-accent: #ef4444;
-		}
-
-		.pb-price-outlook-label {
-			font-size: 10px;
-			font-weight: 800;
-			letter-spacing: 0.08em;
-			text-transform: uppercase;
-			color: var(--ink-soft);
-		}
-
-		.pb-price-outlook-value {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			font-size: 16px;
-			font-weight: 800;
-			color: #e2e8f0;
-			white-space: nowrap;
-		}
-
-		.pb-price-outlook-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 50%;
-			background: var(--outlook-accent);
-			box-shadow: 0 0 8px var(--outlook-accent);
-			flex-shrink: 0;
-		}
-
-		.pb-price-outlook-meta {
-			font-size: 11px;
-			font-weight: 600;
-			color: var(--ink-soft);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			max-width: 100%;
-		}
-
 		@media (max-width: 900px) {
 			.hero-energy-stat-icon {
 				margin-bottom: 0;
@@ -3958,10 +3945,6 @@
 				height: 18px;
 			}
 
-			/* The phone view must fit an iPhone screen without scrolling */
-			.pb-price-outlook {
-				display: none;
-			}
 		}
 
 		/* Chart: quieter Auto icons, room between price labels */
@@ -4090,9 +4073,16 @@
 		}
 
 		.pb-action-hero .pb-current-action-chip {
-			min-height: 22px;
-			padding: 0 8px;
-			font-size: 10px;
+			min-height: 18px;
+			gap: 4px;
+			padding: 0 7px;
+			font-size: 9px;
+		}
+
+		.pb-action-hero .pb-current-action-chip .chip-icon,
+		.pb-action-hero .pb-current-action-chip .chip-icon svg {
+			width: 10px;
+			height: 10px;
 		}
 
 		.pb-action-manual-chip {
@@ -4383,5 +4373,1278 @@
 
 			.pb-action-choice-text small {
 				font-size: 10px;
+			}
+		}
+
+		/* EV charger: a card of its own between the energy tiles and the chart */
+		.pb-charger {
+			/* Purple is the car's own colour: no other tile has it */
+			--stat-accent: 167, 139, 250;
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			margin: -7px 0 18px;
+			padding: 12px 16px;
+			border-radius: 12px;
+			border: 1px solid rgba(var(--stat-accent), 0.28);
+			background:
+				radial-gradient(60% 140% at 0% 50%, rgba(var(--stat-accent), 0.1), transparent 70%),
+				var(--bg-card);
+			transition: border-color 0.3s ease, background 0.3s ease;
+		}
+
+		/* The card opens a dialog; it shows no focus ring of its own */
+		.pb-charger:focus,
+		.pb-charger:focus-visible {
+			outline: none;
+		}
+
+		.pb-charger[hidden],
+		.pb-charger-btn[hidden],
+		.pb-charger-window[hidden],
+		.pb-charger-setup[hidden] {
+			display: none;
+		}
+
+		.pb-charger[data-state="offline"] {
+			--stat-accent: 148, 163, 184;
+		}
+
+		.pb-charger[data-state="expired"],
+		.pb-charger[data-state="blocked"],
+		.pb-charger[data-state="wrong_password"] {
+			--stat-accent: 255, 107, 107;
+		}
+
+		.pb-charger .pb-stat-chip {
+			flex-shrink: 0;
+		}
+
+		.pb-charger-text {
+			flex: 1 1 auto;
+			min-width: 0;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: 12px;
+			row-gap: 2px;
+			align-items: baseline;
+		}
+
+		.pb-charger-label {
+			grid-column: 1 / -1;
+			font-size: 11px;
+			font-weight: 700;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			color: var(--ink-soft);
+		}
+
+		.pb-charger-state {
+			font-size: 18px;
+			font-weight: 800;
+			color: rgb(var(--stat-accent));
+			white-space: nowrap;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.pb-charger-meta {
+			font-size: 12px;
+			font-weight: 600;
+			color: #94a3b8;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.pb-charger-actions {
+			display: flex;
+			gap: 8px;
+			flex-shrink: 0;
+		}
+
+		.pb-charger-btn {
+			--btn-rgb: 148, 163, 184;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 7px;
+			min-height: 38px;
+			padding: 8px 14px;
+			border: 1px solid rgba(var(--btn-rgb), 0.5);
+			border-radius: 10px;
+			background: transparent;
+			color: rgb(var(--btn-rgb));
+			font-size: 13px;
+			font-weight: 800;
+			white-space: nowrap;
+			cursor: pointer;
+			transition: border-color 0.15s ease, background 0.15s ease;
+		}
+
+		.pb-charger-btn.is-start {
+			--btn-rgb: 74, 222, 128;
+		}
+
+		.pb-charger-btn.is-stop {
+			--btn-rgb: 248, 113, 113;
+		}
+
+		.pb-charger-btn:hover:not(:disabled) {
+			border-color: rgb(var(--btn-rgb));
+			background: rgba(var(--btn-rgb), 0.1);
+		}
+
+		.pb-charger-btn:disabled {
+			opacity: 0.6;
+			cursor: wait;
+		}
+
+		.pb-charger-btn svg {
+			width: 16px;
+			height: 16px;
+		}
+
+		.pb-charger-form {
+			display: grid;
+			gap: 14px;
+		}
+
+		.pb-charger-window {
+			display: grid;
+			gap: 8px;
+		}
+
+		/* The hours as a small price chart: drag across it, or tap the first and the last hour */
+		.pb-charger-chart {
+			display: grid;
+			gap: 4px;
+			padding: 10px 10px 6px;
+			border: 1px solid rgba(148, 163, 184, 0.18);
+			border-radius: 12px;
+			background: rgba(15, 23, 42, 0.45);
+		}
+
+		.pb-charger-days,
+		.pb-charger-axis {
+			position: relative;
+			height: 15px;
+		}
+
+		.pb-charger-day,
+		.pb-charger-tick {
+			position: absolute;
+			top: 0;
+			white-space: nowrap;
+			font-size: 11px;
+			line-height: 15px;
+		}
+
+		.pb-charger-day {
+			padding-left: 4px;
+			color: #94a3b8;
+			font-weight: 700;
+		}
+
+		.pb-charger-tick {
+			color: #64748b;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.pb-charger-strip-wrap {
+			position: relative;
+		}
+
+		.pb-charger-strip {
+			display: flex;
+			align-items: flex-end;
+			height: 72px;
+			cursor: pointer;
+			touch-action: pan-y;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+
+		.pb-charger-bar {
+			--bar: rgba(148, 163, 184, 0.35);
+			position: relative;
+			display: flex;
+			flex: 1 1 0;
+			align-items: flex-end;
+			height: 100%;
+			padding: 0 1px;
+			border-radius: 4px 4px 0 0;
+		}
+
+		.pb-charger-bar.is-midnight {
+			box-shadow: inset 1px 0 0 rgba(148, 163, 184, 0.35);
+		}
+
+		.pb-charger-bar i {
+			display: block;
+			width: 100%;
+			border-radius: 3px 3px 1px 1px;
+			background: var(--bar);
+			opacity: 0.32;
+			transition: opacity 0.12s ease;
+		}
+
+		.pb-charger-bar[data-category="low"] {
+			--bar: var(--cat-low-a);
+		}
+
+		.pb-charger-bar[data-category="medium"] {
+			--bar: var(--cat-medium-a);
+		}
+
+		.pb-charger-bar[data-category="high"] {
+			--bar: var(--cat-high-a);
+		}
+
+		.pb-charger-bar[data-category="peak"] {
+			--bar: #ef4444;
+		}
+
+		/* The chosen hours stand on a lilac band; with Eco the ones over the limit are struck out */
+		.pb-charger-bar.is-in {
+			background: rgba(167, 139, 250, 0.22);
+		}
+
+		.pb-charger-bar.is-in i {
+			opacity: 1;
+		}
+
+		.pb-charger-bar.is-in.is-over i {
+			opacity: 0.4;
+			background: repeating-linear-gradient(135deg, var(--bar) 0 3px, transparent 3px 6px);
+		}
+
+		.pb-charger-limit-line {
+			position: absolute;
+			right: 0;
+			left: 0;
+			border-top: 1.5px dashed #a3e635;
+			pointer-events: none;
+		}
+
+		.pb-charger-limit-line[hidden] {
+			display: none;
+		}
+
+		.pb-charger-strip.is-fixed {
+			cursor: default;
+		}
+
+		/* Charging now has no period to mark: only the hours over the max price stand out */
+		.pb-charger-strip.is-fixed .pb-charger-bar.is-in {
+			background: transparent;
+		}
+
+		/* What the period gives: its hours, the energy at the charger's power, and the cost */
+		.pb-charger-facts {
+			display: grid;
+			grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+			overflow: hidden;
+			border: 1px solid rgba(167, 139, 250, 0.3);
+			border-radius: 12px;
+			background: rgba(167, 139, 250, 0.08);
+		}
+
+		.pb-charger-fact {
+			display: grid;
+			gap: 1px;
+			min-width: 0;
+			padding: 9px 10px;
+		}
+
+		.pb-charger-fact + .pb-charger-fact {
+			border-left: 1px solid rgba(167, 139, 250, 0.2);
+		}
+
+		.pb-charger-fact span,
+		.pb-charger-fact small {
+			overflow: hidden;
+			font-size: 11px;
+			line-height: 15px;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.pb-charger-fact span {
+			color: #a5b4fc;
+			font-weight: 700;
+		}
+
+		.pb-charger-fact small {
+			color: #94a3b8;
+			font-weight: 600;
+		}
+
+		.pb-charger-fact strong {
+			overflow: hidden;
+			color: #f5f3ff;
+			font-size: 15px;
+			line-height: 20px;
+			font-variant-numeric: tabular-nums;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.pb-charger-ends[hidden] {
+			display: none;
+		}
+
+		/* Repeat: a switch, the days, and what a repeated plan is built on */
+		.pb-charger-repeat {
+			display: grid;
+			gap: 8px;
+			margin-top: 4px;
+		}
+
+		.pb-charger-repeat[hidden],
+		.pb-charger-weekdays[hidden],
+		.pb-charger-repeat-note[hidden] {
+			display: none;
+		}
+
+		.pb-charger-repeat .pb-settings-toggle {
+			margin-top: 0;
+			padding: 10px 12px;
+		}
+
+		.pb-charger-weekdays {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 5px;
+		}
+
+		.pb-charger-form .pb-charger-weekday {
+			justify-content: center;
+			min-width: 0;
+			padding: 0;
+			height: 36px;
+			font-size: 12px;
+		}
+
+		.pb-charger-repeat-note {
+			padding: 9px 12px;
+			border: 1px solid rgba(96, 165, 250, 0.3);
+			border-radius: 10px;
+			background: rgba(59, 130, 246, 0.1);
+			color: #bfdbfe;
+			font-size: 12px;
+			line-height: 17px;
+		}
+
+		.pb-charger-repeat-note.is-wrong {
+			border-color: rgba(251, 191, 36, 0.4);
+			background: rgba(251, 191, 36, 0.1);
+			color: #fde68a;
+		}
+
+		/* Start and end, each to be moved an hour at a time */
+		.pb-charger-ends {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 10px;
+			margin-bottom: 6px;
+		}
+
+		.pb-charger-end-field {
+			display: grid;
+			gap: 4px;
+			min-width: 0;
+		}
+
+		.pb-charger-end-label {
+			color: #94a3b8;
+			font-size: 11px;
+			font-weight: 700;
+		}
+
+		.pb-charger-stepper {
+			display: grid;
+			grid-template-columns: 34px minmax(0, 1fr) 34px;
+			align-items: center;
+			height: 46px;
+			padding: 3px;
+			border: 1px solid rgba(148, 163, 184, 0.28);
+			border-radius: 10px;
+			background: rgba(15, 23, 42, 0.5);
+		}
+
+		.pb-charger-stepper output {
+			display: grid;
+			overflow: hidden;
+			color: #f8fafc;
+			font-size: 15px;
+			font-weight: 700;
+			line-height: 18px;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			white-space: nowrap;
+		}
+
+		/* The day over the time, so both fit on a phone */
+		.pb-charger-stepper output small {
+			overflow: hidden;
+			color: #94a3b8;
+			font-size: 10px;
+			font-weight: 700;
+			line-height: 13px;
+			text-overflow: ellipsis;
+		}
+
+		.pb-charger-step {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 34px;
+			height: 34px;
+			padding: 0;
+			border: 0;
+			border-radius: 8px;
+			background: transparent;
+			color: #94a3b8;
+			cursor: pointer;
+		}
+
+		.pb-charger-step svg {
+			width: 16px;
+			height: 16px;
+		}
+
+		.pb-charger-step:hover {
+			background: rgba(148, 163, 184, 0.14);
+			color: #f8fafc;
+		}
+
+		/* Eco's highest price */
+		.pb-charger-limit[hidden] {
+			display: none;
+		}
+
+		.pb-charger-limit-row {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+
+		.pb-charger-limit-row .pb-charger-stepper {
+			flex: 0 0 170px;
+			border-color: rgba(163, 230, 53, 0.4);
+		}
+
+		.pb-charger-limit-note {
+			color: #94a3b8;
+			font-size: 12px;
+			font-weight: 600;
+		}
+
+		.pb-charger-limit-note.is-over {
+			color: #fbbf24;
+		}
+
+		.pb-charger-form .pb-action-duration {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 7px;
+		}
+
+		.pb-charger-mode-icon {
+			flex-shrink: 0;
+			width: 15px;
+			height: 15px;
+		}
+
+		.pb-charger-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+		}
+
+		/* A brand's logo is a mask, so it has the colour of the text beside it */
+		.pb-brand-logo {
+			flex-shrink: 0;
+			width: 20px;
+			height: 14px;
+			background: currentColor;
+			-webkit-mask: var(--logo) center / contain no-repeat;
+			mask: var(--logo) center / contain no-repeat;
+		}
+
+		/* The plan's mode and chip, under the charger's state */
+		.pb-charger-plan {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 2px 10px;
+			color: #94a3b8;
+			font-size: 12px;
+			font-weight: 600;
+			line-height: 17px;
+		}
+
+		.pb-charger-plan[hidden] {
+			display: none;
+		}
+
+		.pb-charger-plan-item {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			white-space: nowrap;
+		}
+
+		.pb-charger-plan-item svg {
+			width: 13px;
+			height: 13px;
+			color: rgb(var(--stat-accent, 167, 139, 250));
+		}
+
+		/* The mode icons are drawn about 5 of 24 units in from their left edge: line the stroke up with the text above */
+		.pb-charger-plan-item:first-child svg {
+			margin-left: -2.5px;
+		}
+
+		.pb-charger-plan .pb-brand-logo {
+			width: 18px;
+			height: 12px;
+		}
+
+		.pb-charger-form .pb-action-duration-label {
+			display: block;
+			margin-bottom: 6px;
+		}
+
+		.pb-charger-chips {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+		}
+
+		.pb-charger-chip {
+			max-width: 100%;
+			padding: 8px 14px;
+			border: 1px solid rgba(148, 163, 184, 0.3);
+			border-radius: 999px;
+			background: rgba(15, 23, 42, 0.5);
+			color: #cbd5e1;
+			font-size: 12px;
+			font-weight: 700;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			cursor: pointer;
+		}
+
+		.pb-charger-chip:hover:not(.is-selected) {
+			border-color: rgba(148, 163, 184, 0.6);
+		}
+
+		.pb-charger-chip.is-selected {
+			border-color: rgba(74, 222, 128, 0.7);
+			background: rgba(74, 222, 128, 0.14);
+			color: #dcfce7;
+		}
+
+		.pb-charger-help {
+			color: #94a3b8;
+			font-size: 12px;
+			line-height: 1.45;
+		}
+
+		.pb-charger-form .pb-action-status {
+			margin: 0;
+			min-height: 0;
+			color: #fca5a5;
+		}
+
+		.pb-charger-form-actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+
+		.pb-charger-form-actions .pb-charger-btn {
+			flex: 1 1 0;
+		}
+
+		.pb-charger-form-actions .pb-login-submit {
+			flex: 1 1 100%;
+			min-height: 42px;
+		}
+
+		.pb-charger-setup-status {
+			margin-top: 8px;
+			color: #94a3b8;
+			font-size: 12px;
+		}
+
+		.pb-charger-setup-status:empty {
+			display: none;
+		}
+
+		/* The top of the page: one calm surface on a grid, no boxes inside it. The price leads, and colour is only in
+		   the icons and where it means something */
+		.hero-layout {
+			--hero-gap: 24px;
+			--hero-line: rgba(148, 163, 184, 0.14);
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0 var(--hero-gap);
+			padding: 24px 28px 0;
+			border: 1px solid var(--hero-line);
+			border-radius: 18px;
+			background: linear-gradient(180deg, rgba(148, 163, 184, 0.07), transparent 45%), var(--bg-card);
+			box-shadow: 0 10px 24px rgba(2, 6, 23, 0.22);
+		}
+
+		.hero-pane-energy {
+			display: contents;
+		}
+
+		.hero-layout .hero-pane-price,
+		.hero-layout .hero-energy-stat,
+		.hero-layout .pb-charger {
+			min-width: 0;
+			height: auto;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: none;
+			box-shadow: none;
+		}
+
+		.hero-layout .hero-price-label,
+		.hero-layout .hero-energy-stat-label {
+			margin: 0;
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 18px;
+			letter-spacing: 0;
+			text-align: left;
+			text-transform: none;
+			white-space: nowrap;
+			color: #94a3b8;
+		}
+
+		.hero-layout .hero-price {
+			margin: 4px 0 8px;
+			text-align: left;
+			font-size: clamp(44px, 4.6vw, 58px);
+			font-weight: 800;
+			line-height: 1.1;
+			letter-spacing: -0.035em;
+			white-space: nowrap;
+			color: #f1f5f9;
+			font-variant-numeric: tabular-nums;
+		}
+
+		/* What the price means: a dot in its colour and a few words */
+		.hero-layout .alert.pb-now-alert {
+			--price-accent: var(--cat-medium-a);
+			display: flex;
+			align-items: flex-start !important;
+			justify-content: flex-start;
+			gap: 8px;
+			width: auto;
+			min-width: 0;
+			min-height: 0;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+			box-shadow: none;
+		}
+
+		.hero-layout .alert.pb-now-alert.alert-success {
+			--price-accent: var(--cat-low-a);
+		}
+
+		.hero-layout .alert.pb-now-alert.alert-warning {
+			--price-accent: var(--cat-high-a);
+		}
+
+		.hero-layout .alert.pb-now-alert.alert-danger {
+			--price-accent: #ef4444;
+		}
+
+		.hero-layout .alert.pb-now-alert::before {
+			content: "";
+			flex-shrink: 0;
+			width: 8px;
+			height: 8px;
+			margin-top: 5px;
+			border-radius: 50%;
+			background: var(--price-accent);
+			box-shadow: 0 0 8px var(--price-accent);
+		}
+
+		.hero-layout .pb-now-alert-icon {
+			display: none;
+		}
+
+		.hero-layout .pb-now-alert-content {
+			flex: 0 1 auto;
+			text-align: left;
+		}
+
+		.hero-layout .pb-now-alert-text {
+			display: block;
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 18px;
+			color: #cbd5e1;
+		}
+
+		/* Every number below the price: icon and label on one line, the number, and a line that explains it */
+		.hero-layout .hero-energy-stat {
+			display: grid;
+			grid-template-columns: 18px minmax(0, 1fr);
+			gap: 0 8px;
+			align-content: start;
+			align-items: center;
+			justify-items: start;
+			margin-top: 22px;
+			padding: 16px 0 18px;
+			overflow: visible;
+			text-align: left;
+		}
+
+		.hero-layout .hero-energy-stat.consumption {
+			order: -1;
+		}
+
+		.hero-layout .hero-pane-price {
+			order: -2;
+		}
+
+		.hero-energy-stat::before {
+			content: none;
+		}
+
+		/* A hairline over the row, also across the gaps between the columns */
+		.hero-energy-stat::after {
+			content: "";
+			position: absolute;
+			inset: 0 calc(-1 * var(--hero-gap)) auto 0;
+			height: 1px;
+			background: var(--hero-line);
+		}
+
+		#pbBatteryStat::after {
+			right: 0;
+		}
+
+		.hero-layout .hero-energy-stat-icon {
+			grid-column: 1;
+			grid-row: 1;
+			margin: 0;
+			transform: none;
+		}
+
+		.hero-layout .hero-energy-stat-label {
+			grid-column: 2;
+		}
+
+		.hero-layout .pb-stat-chip,
+		.hero-layout .pb-stat-glyph {
+			width: 18px;
+			height: 18px;
+		}
+
+		.hero-layout .pb-stat-chip {
+			border: 0;
+			border-radius: 0;
+			background: none;
+			box-shadow: none;
+		}
+
+		.hero-layout .hero-energy-stat-value,
+		.hero-layout .hero-energy-stat-meta,
+		.hero-layout .hero-energy-stat-ev-inline,
+		.pb-consumption-source {
+			grid-column: 1 / -1;
+			justify-self: start;
+			text-align: left;
+			white-space: nowrap;
+		}
+
+		.hero-layout .hero-energy-stat-value {
+			margin: 4px 0 2px;
+			font-size: 24px;
+			font-weight: 700;
+			line-height: 30px;
+			letter-spacing: -0.015em;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.hero-layout .hero-energy-stat-meta,
+		.hero-layout .pb-charger-meta,
+		.pb-consumption-source {
+			margin: 0;
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 17px;
+			letter-spacing: 0;
+			color: #94a3b8;
+		}
+
+		/* The charger's own row shows its power */
+		.hero-pane-energy:has(.pb-charger:not([hidden])) #pbEvInline {
+			display: none !important;
+		}
+
+		.hero-layout .pb-charger {
+			grid-column: 1 / -1;
+			gap: 14px;
+			padding: 14px 0;
+			border-top: 1px solid var(--hero-line);
+		}
+
+		.hero-layout .pb-charger .pb-stat-chip,
+		.hero-layout .pb-charger .pb-stat-glyph {
+			width: 24px;
+			height: 24px;
+		}
+
+		.pb-charger-text {
+			row-gap: 2px;
+			align-items: center;
+		}
+
+		.hero-layout .pb-charger-label {
+			margin: 0;
+			font-size: 14px;
+			font-weight: 600;
+			line-height: 18px;
+			letter-spacing: 0;
+			text-transform: none;
+			color: #e2e8f0;
+		}
+
+		/* The price has the colour of its bar in the chart */
+		.hero-layout:has(.pb-now-alert.alert-success) .hero-price {
+			color: var(--cat-low-a);
+		}
+
+		.hero-layout:has(.pb-now-alert.alert-info) .hero-price,
+		.hero-layout:has(.pb-now-alert.alert-primary) .hero-price {
+			color: #60a5fa;
+		}
+
+		.hero-layout:has(.pb-now-alert.alert-warning) .hero-price {
+			color: var(--cat-high-a);
+		}
+
+		.hero-layout:has(.pb-now-alert.alert-danger) .hero-price {
+			color: #ef4444;
+		}
+
+		/* The consumption has the colour of where most of it comes from: the grid, the battery or the sun */
+		.hero-energy-stat.consumption[data-source="grid"] {
+			--stat-accent: 255, 107, 107;
+		}
+
+		.hero-energy-stat.consumption[data-source="battery"] {
+			--stat-accent: 74, 222, 128;
+		}
+
+		.hero-energy-stat.consumption[data-source="sun"] {
+			--stat-accent: 255, 193, 7;
+		}
+
+		.hero-layout .hero-pane-energy .hero-energy-stat.consumption[data-source] .hero-energy-stat-value {
+			color: rgb(var(--stat-accent));
+		}
+
+		/* Each number keeps the colour of what it is doing, the charger its purple */
+		.hero-layout .pb-charger-state {
+			margin: 0;
+			font-size: 18px;
+			font-weight: 700;
+			line-height: 22px;
+			letter-spacing: -0.01em;
+			color: rgb(var(--stat-accent));
+		}
+
+		@media (min-width: 901px) {
+			/* One row: the price, then the four numbers, each in its own column */
+			.hero-layout {
+				grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr));
+			}
+
+			.hero-layout .hero-pane-price {
+				justify-content: flex-start;
+				padding: 0 0 16px;
+			}
+
+			.hero-layout .hero-energy-stat {
+				margin: 0;
+				padding: 4px 0 16px;
+			}
+
+			.hero-layout .hero-energy-stat::after {
+				content: none;
+			}
+
+			.hero-pane-price .current-hour,
+			.hero-pane-price .hero-col {
+				display: block;
+				width: 100%;
+				text-align: left;
+			}
+
+			/* Compact on a wide screen: the chart is what the page is for */
+			.hero-layout {
+				padding: 18px 24px 0;
+			}
+
+			.hero-layout .hero-price {
+				margin: 0 0 4px;
+				font-size: clamp(38px, 3.4vw, 44px);
+			}
+
+			.hero-layout .hero-price-label,
+			.hero-layout .hero-energy-stat-label {
+				font-size: 12px;
+				line-height: 16px;
+			}
+
+			.hero-layout .hero-energy-stat-value {
+				margin: 2px 0 0;
+				font-size: 20px;
+				line-height: 26px;
+			}
+
+			/* The charger on one line: name, state and what it means, with its buttons at the end */
+			.hero-layout .pb-charger {
+				padding: 10px 0;
+			}
+
+			.hero-layout .pb-charger .pb-stat-chip,
+			.hero-layout .pb-charger .pb-stat-glyph {
+				width: 18px;
+				height: 18px;
+			}
+
+			.hero-layout .pb-charger-text {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				column-gap: 12px;
+			}
+
+			.hero-layout .pb-charger-label {
+				font-size: 13px;
+				color: #94a3b8;
+			}
+
+			.hero-layout .pb-charger-state {
+				font-size: 16px;
+			}
+
+			.hero-layout .pb-charger-btn {
+				min-height: 34px;
+				padding: 6px 12px;
+			}
+		}
+
+		/* Wide: one row. The charger is the last column, built as the others, and opens its dialog, which has every
+		   action */
+		@media (min-width: 1200px) {
+			.hero-layout:has(.pb-charger:not([hidden])) {
+				grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);
+			}
+
+			/* The numbers stand in the middle of the price's height, a little larger than on a smaller screen */
+			.hero-layout .hero-energy-stat,
+			.hero-layout .pb-charger {
+				align-self: center;
+				padding: 0 0 16px;
+			}
+
+			.hero-layout .hero-energy-stat,
+			.hero-layout .pb-charger {
+				grid-template-columns: 22px minmax(0, 1fr);
+				column-gap: 9px;
+			}
+
+			.hero-layout .pb-stat-chip,
+			.hero-layout .pb-stat-glyph,
+			.hero-layout .pb-charger .pb-stat-chip,
+			.hero-layout .pb-charger .pb-stat-glyph {
+				width: 22px;
+				height: 22px;
+			}
+
+			.hero-layout .hero-energy-stat-label,
+			.hero-layout .pb-charger-label {
+				font-size: 14px;
+				line-height: 20px;
+			}
+
+			.hero-layout .hero-energy-stat-value,
+			.hero-layout .pb-charger-state {
+				margin-top: 4px;
+				font-size: 26px;
+				line-height: 32px;
+			}
+
+			.hero-layout .hero-energy-stat-meta,
+			.hero-layout .pb-charger-meta,
+			.pb-consumption-source {
+				font-size: 13px;
+				line-height: 19px;
+			}
+
+			.hero-layout .pb-charger {
+				position: relative;
+				display: grid;
+				grid-template-columns: 18px minmax(0, 1fr);
+				gap: 0 8px;
+				align-content: start;
+				align-items: center;
+				grid-column: auto;
+				border-top: 0;
+			}
+
+			.hero-layout .pb-charger .pb-stat-chip {
+				grid-column: 1;
+				grid-row: 1;
+			}
+
+			.hero-layout .pb-charger-text {
+				display: contents;
+			}
+
+			.hero-layout .pb-charger-label {
+				grid-column: 2;
+				grid-row: 1;
+			}
+
+			/* Words more than numbers: a little smaller, and on one line */
+			.hero-layout .pb-charger-state {
+				grid-column: 1 / -1;
+				grid-row: 2;
+				max-width: 100%;
+				font-size: 22px;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.hero-layout .pb-charger-meta {
+				grid-column: 1 / -1;
+				grid-row: 3;
+				max-width: 100%;
+			}
+
+			.hero-layout .pb-charger-plan {
+				grid-column: 1 / -1;
+				grid-row: 4;
+				margin-top: 2px;
+				font-size: 13px;
+				line-height: 19px;
+			}
+
+			.pb-charger-actions {
+				display: none;
+			}
+
+			.pb-charger.is-actionable {
+				cursor: pointer;
+			}
+
+			.pb-charger.is-actionable::after {
+				content: "";
+				position: absolute;
+				top: 8px;
+				right: 2px;
+				width: 6px;
+				height: 6px;
+				border: solid #64748b;
+				border-width: 2px 2px 0 0;
+				transform: rotate(45deg);
+				transition: border-color 0.15s ease, transform 0.15s ease;
+			}
+
+			.pb-charger.is-actionable:hover::after {
+				border-color: #e2e8f0;
+				transform: translateX(2px) rotate(45deg);
+			}
+
+			.pb-charger.is-actionable:hover .pb-charger-label {
+				color: #e2e8f0;
+			}
+
+		}
+
+		@media (max-width: 900px) {
+			.hero-layout {
+				--hero-gap: 12px;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				padding: 16px 16px 0;
+				box-shadow: none;
+			}
+
+			.hero-layout .hero-pane-price {
+				grid-column: span 2;
+			}
+
+			/* Price and consumption share the top */
+			.hero-pane-price .current-hour,
+			.hero-pane-price .hero-col,
+			.hero-layout .hero-energy-stat.consumption {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				justify-content: flex-start;
+				width: 100%;
+				gap: 0;
+				margin: 0;
+				padding: 0;
+				text-align: left;
+			}
+
+			.hero-energy-stat.consumption .hero-energy-stat-icon {
+				display: none;
+			}
+
+			.hero-energy-stat.consumption::after {
+				content: none;
+			}
+
+			.hero-layout .hero-price-label,
+			.hero-layout .hero-energy-stat-label {
+				font-size: 11px;
+				line-height: 16px;
+			}
+
+			.hero-layout .hero-price {
+				margin: 2px 0 4px;
+				font-size: 42px;
+				line-height: 46px;
+			}
+
+			.hero-layout .alert.pb-now-alert {
+				gap: 7px;
+			}
+
+			.hero-layout .alert.pb-now-alert::before {
+				width: 7px;
+				height: 7px;
+			}
+
+			.hero-layout .pb-now-alert-text {
+				font-size: 12px;
+				line-height: 16px;
+			}
+
+			.hero-layout .hero-energy-stat {
+				grid-template-columns: 16px minmax(0, 1fr);
+				gap: 0 6px;
+				margin-top: 14px;
+				padding: 12px 0 14px;
+			}
+
+			.hero-layout .pb-stat-chip,
+			.hero-layout .pb-stat-glyph {
+				width: 16px;
+				height: 16px;
+			}
+
+			.hero-layout .hero-energy-stat-value {
+				margin: 3px 0 1px;
+				font-size: 18px;
+				line-height: 22px;
+			}
+
+			/* Smaller than the price, on its baseline */
+			.hero-layout .hero-energy-stat.consumption .hero-energy-stat-value {
+				margin: 2px 0 4px;
+				padding-top: 12px;
+				font-size: 25px;
+				font-weight: 800;
+				line-height: 34px;
+			}
+
+			.hero-layout .hero-energy-stat-meta,
+			.hero-layout .pb-charger-meta,
+			.pb-consumption-source {
+				font-size: 11px;
+				line-height: 16px;
+			}
+
+			.pb-consumption-source {
+				white-space: normal;
+			}
+
+			/* The charger is a row that opens its dialog, which has every action, as the arrow says */
+			.hero-layout .pb-charger {
+				gap: 12px;
+				padding: 11px 0 12px;
+			}
+
+			.pb-charger.is-actionable {
+				cursor: pointer;
+			}
+
+			.pb-charger.is-actionable::after {
+				content: "";
+				flex-shrink: 0;
+				width: 7px;
+				height: 7px;
+				margin: 0 3px 0 -2px;
+				border: solid #64748b;
+				border-width: 2px 2px 0 0;
+				transform: rotate(45deg);
+			}
+
+			.pb-charger-actions {
+				display: none;
+			}
+
+			.pb-charger-text {
+				grid-template-columns: minmax(0, 1fr) auto;
+			}
+
+			.hero-layout .pb-charger-label {
+				grid-column: 1;
+				font-size: 13px;
+			}
+
+			.hero-layout .pb-charger-state {
+				grid-column: 2;
+				grid-row: 1 / span 2;
+				font-size: 16px;
+			}
+
+			.pb-charger-meta {
+				grid-column: 1;
+				grid-row: 2;
+			}
+
+			.pb-charger-meta:empty {
+				display: none;
+			}
+
+			.pb-charger-plan {
+				grid-column: 1 / -1;
+				grid-row: 3;
+				font-size: 11px;
+				line-height: 16px;
+			}
+
+			#pbChargerSetupForm {
+				flex-wrap: wrap;
+			}
+
+			#pbChargerSetupForm .pb-claude-input {
+				flex: 1 1 40%;
+				font-size: 16px;
 			}
 		}
