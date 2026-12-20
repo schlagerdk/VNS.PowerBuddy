@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.31 (unreleased)
+## 1.0.31 (2026-12-20)
 
 ### Added
 - The EV charger (Fronius Wattpilot) has its own card on the dashboard, with a live connection on the local network.
