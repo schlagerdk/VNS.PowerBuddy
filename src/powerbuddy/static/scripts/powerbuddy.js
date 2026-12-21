@@ -9,6 +9,9 @@
 			return text;
 		}
 
+		// The dashboard's own address, also from the statistics, which lie under it
+		const pbBase = window.location.pathname.replace(/\/+$/, '').replace(/\/stats$/, '');
+
 		function pbDecimal(value) {
 			return String(value).replace('.', pbT('format.decimal'));
 		}
@@ -1520,6 +1523,8 @@
 		})();
 
 		(function () {
+			// The prices change with the hour; the statistics do not
+			if (!document.getElementById('priceChart')) return;
 			let refreshTimerId = null;
 
 			function getMsUntilNextHourlyRefresh() {
@@ -1558,6 +1563,7 @@
 			const menuButton = document.getElementById('pbHeaderMenuButton');
 			const menuPanel = document.getElementById('pbMenuPanel');
 			const menuIcon = document.getElementById('pbHeaderMenuIcon');
+			const statsButton = document.getElementById('pbStatsButton');
 			const logModal = document.getElementById('pbLogModal');
 			const logOutput = document.getElementById('pbLogOutput');
 			const logStatus = document.getElementById('pbLogStatus');
@@ -1815,6 +1821,7 @@
 
 			function setMenuState(authorized) {
 				isAuthorized = !!authorized;
+				if (statsButton) statsButton.hidden = !isAuthorized;
 				if (isAuthorized) checkForUpdate(false);
 				if (!menuButton) return;
 				menuButton.classList.toggle('is-locked', !isAuthorized);
@@ -1892,9 +1899,7 @@
 			}
 
 			function settingsActionUrl() {
-				const currentUrl = new URL(window.location.href);
-				const basePath = currentUrl.pathname.replace(/\/+$/, '') || '/';
-				return new URL('settings/action', `${currentUrl.origin}${basePath}/`);
+				return new URL(`${pbBase}/settings/action`, window.location.href);
 			}
 
 			async function postSettingsAction(payload) {
@@ -2215,9 +2220,7 @@
 				}
 
 				try {
-					const currentUrl = new URL(window.location.href);
-					const basePath = currentUrl.pathname.replace(/\/+$/, '') || '/';
-					const logUrl = new URL('dashboard/logs', `${currentUrl.origin}${basePath}/`);
+					const logUrl = new URL(`${pbBase}/dashboard/logs`, window.location.href);
 					logUrl.searchParams.set('lines', '250');
 					logUrl.searchParams.set('ts', String(Date.now()));
 					const res = await fetch(logUrl.toString(), { cache: 'no-store' });
@@ -2253,7 +2256,7 @@
 
 			async function refreshAuthState() {
 				try {
-					const res = await fetch('?action=planning-auth-status', { cache: 'no-store' });
+					const res = await fetch(`${pbBase || '/'}?action=planning-auth-status`, { cache: 'no-store' });
 					if (!res.ok) {
 						setMenuState(false);
 						return false;
@@ -2416,14 +2419,21 @@
 				});
 			}
 
+			function openPage(path) {
+				const mode = new URLSearchParams(window.location.search).get('pbMode');
+				const embedded = mode === 'embed' || mode === 'compact';
+				window.location.href = `${path}${embedded ? `?pbMode=${mode}` : ''}`;
+			}
+
 			Array.from(document.querySelectorAll('[data-menu-action]')).forEach((item) => {
 				item.addEventListener('click', () => {
 					const action = item.getAttribute('data-menu-action');
 					closeMenuPanel();
 					if (action === 'stats') {
-						const mode = new URLSearchParams(window.location.search).get('pbMode');
-						const embedded = mode === 'embed' || mode === 'compact';
-						window.location.href = `/powerbuddy/stats${embedded ? `?pbMode=${mode}` : ''}`;
+						openPage('/powerbuddy/stats');
+					}
+					if (action === 'home') {
+						openPage('/powerbuddy');
 					}
 					if (action === 'logs') {
 						openLogModal();
@@ -2462,7 +2472,7 @@
 					body.set('txtLogin', password);
 					try {
 						const loginUrl = new URL(window.location.href);
-						loginUrl.pathname = loginUrl.pathname.replace(/\/+$/, '') || '/';
+						loginUrl.pathname = pbBase || '/';
 						loginUrl.search = '?action=planning-auth-login';
 						const res = await fetch(loginUrl.toString(), {
 							method: 'POST',
@@ -2473,6 +2483,7 @@
 						if (res.ok && data && data.ok && data.authorized) {
 							setMenuState(true);
 							closeLoginModal();
+							if (window.pbRefresh) window.pbRefresh();
 							openMenuPanel();
 							return;
 						}
@@ -2493,149 +2504,6 @@
 		})();
 
 		(function () {
-			if (!('ontouchstart' in window) || !window.matchMedia('(pointer: coarse)').matches) {
-				return;
-			}
-
-			const pullThresholdPx = 90;
-			const indicatorMaxTravelPx = 72;
-			const indicator = document.getElementById('pullRefreshIndicator');
-			const indicatorText = document.getElementById('pullRefreshText');
-			let isPullingFromTop = false;
-			let pullRefreshBlocked = false;
-			let startY = 0;
-			let maxPull = 0;
-
-			function isWithinHorizontallyScrollableChart(target) {
-				if (!(target instanceof Element)) {
-					return false;
-				}
-
-				const scrollEl = target.closest('.chart-scroll');
-				if (!scrollEl) {
-					return false;
-				}
-
-				return scrollEl.scrollWidth > (scrollEl.clientWidth + 1);
-			}
-
-			function isInteractionInsideModal(target) {
-				if (!(target instanceof Element)) {
-					return false;
-				}
-
-				if (target.closest('.pb-log-modal.open, .pb-action-modal.open, .pb-menu-panel.open')) {
-					return true;
-				}
-
-				const openModal = document.querySelector('.pb-log-modal.open');
-				const openMenu = document.querySelector('.pb-menu-panel.open');
-				if (!openModal && !openMenu) {
-					return false;
-				}
-
-				return !!target.closest('.pb-log-modal, .pb-menu-panel');
-			}
-
-			function setIndicatorState(pullPx) {
-				if (!indicator || !indicatorText) {
-					return;
-				}
-
-				if (pullPx <= 0) {
-					indicator.classList.remove('visible', 'ready');
-					indicator.style.transform = 'translate(-50%, -140%)';
-					indicatorText.textContent = pbT('pull.pull');
-					return;
-				}
-
-				const travel = Math.min(indicatorMaxTravelPx, pullPx * 0.58);
-				const isReady = pullPx >= pullThresholdPx;
-				indicator.classList.add('visible');
-				indicator.classList.toggle('ready', isReady);
-				indicator.style.transform = `translate(-50%, calc(-140% + ${travel}px))`;
-				indicatorText.textContent = pbT(isReady ? 'pull.release' : 'pull.pull');
-			}
-
-			window.addEventListener('touchstart', (event) => {
-				pullRefreshBlocked = isInteractionInsideModal(event.target);
-				if (pullRefreshBlocked) {
-					isPullingFromTop = false;
-					setIndicatorState(0);
-					return;
-				}
-
-				if (event.touches.length === 1 && isWithinHorizontallyScrollableChart(event.target)) {
-					isPullingFromTop = false;
-					setIndicatorState(0);
-					return;
-				}
-
-				if (event.touches.length !== 1 || window.scrollY > 0) {
-					isPullingFromTop = false;
-					setIndicatorState(0);
-					return;
-				}
-
-				isPullingFromTop = true;
-				startY = event.touches[0].clientY;
-				maxPull = 0;
-				setIndicatorState(0);
-			}, { passive: true });
-
-			window.addEventListener('touchmove', (event) => {
-				if (pullRefreshBlocked || isInteractionInsideModal(event.target)) {
-					isPullingFromTop = false;
-					setIndicatorState(0);
-					return;
-				}
-
-				if (!isPullingFromTop || event.touches.length !== 1) {
-					return;
-				}
-
-				const deltaY = event.touches[0].clientY - startY;
-				if (deltaY <= 0) {
-					isPullingFromTop = false;
-					setIndicatorState(0);
-					return;
-				}
-
-				if (deltaY > maxPull) {
-					maxPull = deltaY;
-				}
-
-				setIndicatorState(deltaY);
-			}, { passive: true });
-
-			window.addEventListener('touchend', () => {
-				if (isPullingFromTop && maxPull >= pullThresholdPx) {
-					if (indicatorText) {
-						indicatorText.textContent = pbT('pull.refreshing');
-					}
-					window.setTimeout(() => {
-						window.location.reload();
-					}, 120);
-					return;
-				}
-
-				setIndicatorState(0);
-				isPullingFromTop = false;
-				pullRefreshBlocked = false;
-				startY = 0;
-				maxPull = 0;
-			}, { passive: true });
-
-			window.addEventListener('touchcancel', () => {
-				setIndicatorState(0);
-				isPullingFromTop = false;
-				pullRefreshBlocked = false;
-				startY = 0;
-				maxPull = 0;
-			}, { passive: true });
-		})();
-
-		(function () {
 			const logoRefresh = document.getElementById('logoRefresh');
 			if (!logoRefresh) return;
 
@@ -2653,6 +2521,7 @@
 		})();
 
 		(function () {
+			if (!document.getElementById('pbNetStat')) return;
 			const round1 = (n) => Math.round(n * 10) / 10;
 			const toDa = (n) => pbDecimal(round1(n).toFixed(1));
 			// Formatér watt: under 1000 W vises som "XXX W", ellers "X,Y kW"
@@ -3100,8 +2969,7 @@
 			let hasPassword = false;
 
 			async function post(payload) {
-				const base = window.location.pathname.replace(/\/+$/, '') || '';
-				const res = await fetch(`${base}/settings/action`, {
+				const res = await fetch(`${pbBase}/settings/action`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify(payload),

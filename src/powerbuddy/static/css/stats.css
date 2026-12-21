@@ -39,7 +39,7 @@ html.embed {
 	height: 0;
 }
 
-svg {
+.summary svg {
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.8;
@@ -47,46 +47,35 @@ svg {
 	stroke-linejoin: round;
 }
 
-.page {
-	max-width: 1200px;
-	margin: 0 auto;
-	padding: 20px;
-}
-
-.embed .page {
-	padding: 10px;
-}
-
-.header {
+.summary-head {
+	grid-column: 1 / -1;
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	margin-bottom: 18px;
+	justify-content: space-between;
+	gap: 10px;
 }
 
-.header h1 {
-	flex: 1;
-	font-size: 26px;
+.summary-head h2 {
+	font-size: 20px;
 	letter-spacing: -0.01em;
 }
 
-.icon-btn {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: 44px;
-	height: 44px;
-	border-radius: 12px;
-	border: 1px solid rgba(148, 163, 184, 0.4);
-	background: rgba(15, 23, 42, 0.85);
-	color: var(--text);
-}
-
-.icon-btn svg,
 .month-nav svg {
 	display: block;
 	width: 20px;
 	height: 20px;
+}
+
+/* In a frame the header is only its buttons: they stand in the card's corner, beside the month */
+.embed .header {
+	position: absolute;
+	top: 31px;
+	right: 34px;
+	margin: 0;
+}
+
+.embed .summary-head {
+	padding-right: 106px;
 }
 
 .month-nav {
@@ -128,10 +117,6 @@ svg {
 		background: rgba(148, 163, 184, 0.16);
 	}
 
-	.icon-btn:hover {
-		border-color: rgba(148, 163, 184, 0.75);
-	}
-
 	.toggle button:not([aria-pressed="true"]):hover {
 		color: #fff;
 	}
@@ -168,15 +153,17 @@ svg {
 	text-decoration: none;
 }
 
-.content {
+.chart-card {
 	transition: opacity 0.15s ease;
 }
 
-.content.is-loading {
+.content.is-loading .chart-card {
 	opacity: 0.55;
 }
 
 .summary {
+	/* A swipe sideways on it changes the month */
+	touch-action: pan-y;
 	display: grid;
 	grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
 	gap: 18px;
@@ -414,9 +401,30 @@ th:first-child {
 	color: var(--soft);
 }
 
+/* All on one line: five alike, so that no label is further from its amount than the others */
+@media (min-width: 901px) {
+	html:not(.compact) .summary {
+		align-items: start;
+	}
+
+	html:not(.compact) .summary .label {
+		min-height: 18px;
+	}
+
+	html:not(.compact) .bill-value,
+	html:not(.compact) .figure .value {
+		margin: 4px 0;
+		font-size: clamp(24px, 2.5vw, 30px);
+		line-height: 36px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+	}
+}
+
 @media (max-width: 900px) {
 	.summary {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
 	}
 
 	.bill {
@@ -425,22 +433,18 @@ th:first-child {
 }
 
 @media (max-width: 560px) {
-	.page {
-		padding: 14px;
-	}
-
-	.header {
-		gap: 10px;
-		margin-bottom: 14px;
-	}
-
-	.header h1 {
-		font-size: 20px;
-	}
-
 	.month-nav span {
 		min-width: 104px;
 		font-size: 13px;
+	}
+
+	.embed .summary-head h2 {
+		display: none;
+	}
+
+	.embed .header {
+		top: 27px;
+		right: 26px;
 	}
 
 	.card {
@@ -463,7 +467,6 @@ th:first-child {
 	display: flex;
 	flex-direction: column;
 	min-height: 100vh;
-	padding: 6px;
 }
 
 .compact .content,
@@ -483,18 +486,17 @@ th:first-child {
 }
 
 .compact .header {
+	top: 17px;
+	right: 21px;
+}
+
+.compact .summary-head {
 	gap: 10px;
-	margin-bottom: 8px;
+	padding-right: 84px;
 }
 
-.compact .header h1 {
+.compact .summary-head h2 {
 	font-size: 18px;
-}
-
-.compact .icon-btn {
-	width: 34px;
-	height: 34px;
-	border-radius: 10px;
 }
 
 .compact .month-nav {
@@ -546,8 +548,14 @@ th:first-child {
 	min-height: 18px;
 }
 
-.compact .summary .value {
-	line-height: 30px;
+.compact .figure .value {
+	height: 30px;
+	line-height: 36px;
+}
+
+/* A low frame has no room for a second line under the bill */
+.compact .without {
+	display: none;
 }
 
 .compact .toggle {

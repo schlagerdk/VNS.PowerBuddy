@@ -115,6 +115,7 @@ function dashboard() {
 	script.runInNewContext({
 		document, window, fetch, URL, URLSearchParams,
 		pbT: (key) => key,
+		pbBase: '/powerbuddy',
 	});
 	return { logs, settings, login, logClose, settingsClose, logMenu, settingsMenu, menuButton, menuPanel, page, document, window };
 }
@@ -132,8 +133,9 @@ test('an action dialog taller than the screen scrolls inside its card', () => {
 });
 
 test('a touch inside an open action dialog does not pull to refresh', () => {
-	const from = source.indexOf('function isInteractionInsideModal(');
-	const inside = source.slice(from, source.indexOf('function setIndicatorState(', from));
+	const pull = fs.readFileSync(path.join(__dirname, '../src/powerbuddy/static/scripts/pull.js'), 'utf8');
+	const from = pull.indexOf('function isInteractionInsideModal(');
+	const inside = pull.slice(from, pull.indexOf('function setIndicatorState(', from));
 	assert.match(inside, /closest\('[^']*\.pb-action-modal\.open/);
 });
 

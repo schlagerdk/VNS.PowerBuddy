@@ -2,6 +2,26 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.35 (unreleased)
+
+### Added
+- A button next to the menu opens the statistics. It takes the place of the menu item.
+- The statistics can be pulled down to refresh on a phone, as the dashboard can. The chosen month stays.
+- On a phone a swipe on the statistics' top card changes the month: to the right for the month before, to the left for
+  the next one.
+
+### Changed
+- The statistics have the same header and menu as the dashboard, with a button back to it. The month is chosen on the
+  top card.
+- Statistics: bought energy has the colour of the month's bill. Before, it followed the price paid against the average
+  price, which with a battery is nearly always lower, so it was always amber.
+- Statistics: below what was saved stands how much of it came from the solar panels and from the battery. What the bill
+  would have been without them now stands below the bill.
+- Statistics: on a wide screen the bill and the key figures have the same size and stand on the same lines.
+- Statistics: the figures of another month show at once, while its days are being fetched.
+- On a phone the line under the name is gone, so the new button does not make the page taller.
+- A swipe sideways no longer pulls the dashboard to refresh.
+
 ## 1.0.34 (2026-12-21)
 
 ### Added

@@ -29,6 +29,7 @@ def test_all_used_keys_exist():
         ROOT / "static" / "stats.html",
         ROOT / "static" / "scripts" / "stats.js",
         ROOT / "main.py",
+        *(ROOT / "static" / "parts").glob("*.html"),
     ]
     used: set[str] = set()
     for path in sources:

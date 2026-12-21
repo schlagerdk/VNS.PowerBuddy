@@ -4,6 +4,7 @@
 	const query = new URLSearchParams(window.location.search);
 	const mode = query.get('pbMode');
 	const embedded = mode === 'embed' || mode === 'compact';
+	const dashboardUrl = `/powerbuddy${embedded ? `?pbMode=${mode}` : ''}`;
 	const content = byId('content');
 	const message = byId('message');
 	const chart = byId('chart');
@@ -11,6 +12,8 @@
 
 	let data = null;
 	let view = 'days';
+	// The month on the card. The days, which are in data, follow when they have been fetched
+	let shown = null;
 	let request = 0;
 
 	function pbT(key, params) {
@@ -28,7 +31,7 @@
 		return rounded.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 	}
 
-	const kr = (value) => `${number(value, Math.abs(value) < 100 ? 2 : 0)} kr`;
+	const kr = (value) => `${number(value, Math.abs(value) < 100 ? 2 : 0)}\u00a0kr`;
 	const kwh = (value) => `${number(value, value < 100 ? 1 : 0)} kWh`;
 
 	function dateText(key, options) {
@@ -75,7 +78,7 @@
 		message.textContent = text;
 		if (link) {
 			const anchor = document.createElement('a');
-			anchor.href = byId('back').getAttribute('href');
+			anchor.href = dashboardUrl;
 			anchor.textContent = pbT('stats.openDashboard');
 			message.appendChild(anchor);
 		}
@@ -86,7 +89,8 @@
 	function renderSummary(row) {
 		show('bill', kr(row.bill_kr), monthTone(row));
 		byId('billMeta').textContent = pbT('stats.afterSale', { net: kr(row.net_kr) });
-		show('bought', kwh(row.import_kwh), paidTone(row.paid_price_kr, row.average_price_kr, 1.05));
+		byId('withoutMeta').textContent = pbT('stats.without', { without: kr(row.without_kr) });
+		show('bought', kwh(row.import_kwh), monthTone(row));
 		byId('boughtMeta').textContent = row.paid_price_kr === null || row.average_price_kr === null
 			? ''
 			: pbT('stats.boughtMeta', { paid: number(row.paid_price_kr, 2), average: number(row.average_price_kr, 2) });
@@ -94,7 +98,10 @@
 		byId('soldMeta').textContent = pbT('stats.soldMeta', { earned: kr(row.earned_kr) });
 		byId('solar').textContent = kwh(row.pv_kwh);
 		show('saved', kr(row.saved_kr), savedTone(row.saved_kr));
-		byId('savedMeta').textContent = pbT('stats.savedMeta', { without: kr(row.without_kr) });
+		// The battery's part is the rest, so that the two rounded amounts add up to the one above them
+		const solar = Math.round(row.solar_saved_kr);
+		const battery = Math.round(row.saved_kr) - solar;
+		byId('savedMeta').textContent = pbT('stats.savedMeta', { solar: number(solar, 0), battery: number(battery, 0) });
 		byId('note').textContent = `${pbT('stats.note')} ${pbT('stats.colors')}`
 			+ (row.unpriced_hours ? ` ${pbT('stats.unpriced', { hours: row.unpriced_hours })}` : '');
 		byId('note').classList.toggle('is-needed', row.unpriced_hours > 0);
@@ -221,14 +228,19 @@
 		}));
 	}
 
+	const neighbour = (offset) => data && data.months[data.months.findIndex((row) => row.key === shown) + offset];
+
+	function showMonth(key) {
+		shown = key;
+		byId('monthName').textContent = monthText(key);
+		byId('previousMonth').disabled = !neighbour(-1);
+		byId('nextMonth').disabled = !neighbour(1);
+		renderSummary(neighbour(0));
+	}
+
 	function render() {
-		const index = data.months.findIndex((row) => row.key === data.month);
-		byId('monthNav').hidden = false;
-		byId('monthName').textContent = monthText(data.month);
-		byId('previousMonth').disabled = index <= 0;
-		byId('nextMonth').disabled = index >= data.months.length - 1;
+		showMonth(data.month);
 		toggles.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
-		renderSummary(data.months[index]);
 		message.hidden = true;
 		content.hidden = false;
 		renderChart();
@@ -243,7 +255,6 @@
 			const res = await fetch(url, { cache: 'no-store' });
 			if (current !== request) return;
 			if (res.status === 401) {
-				byId('monthNav').hidden = true;
 				showMessage(pbT('stats.loginRequired'), true);
 				return;
 			}
@@ -257,24 +268,30 @@
 			if (data.month && priced) render();
 			else showMessage(pbT(data.month ? 'stats.pricesMissing' : 'stats.empty'));
 		} catch (_) {
-			if (current === request) showMessage(pbT('stats.failed'));
+			if (current !== request) return;
+			if (data && data.month) showMonth(data.month);
+			showMessage(pbT('stats.failed'));
 		} finally {
 			if (current === request) content.classList.remove('is-loading');
 		}
 	}
 
 	function step(offset) {
-		const index = data.months.findIndex((row) => row.key === data.month) + offset;
-		if (data.months[index]) openMonth(data.months[index].key);
+		const row = neighbour(offset);
+		if (!row) return;
+		showMonth(row.key);
+		openMonth(row.key);
 	}
 
 	if (embedded) {
-		document.documentElement.classList.add('embed');
-		document.documentElement.classList.toggle('compact', mode === 'compact');
-		byId('back').href = `/powerbuddy?pbMode=${mode}`;
+		document.documentElement.classList.add('embed', 'embed-mode');
+		if (mode === 'compact') document.documentElement.classList.add('compact', 'compact-mode');
 	}
 	byId('previousMonth').addEventListener('click', () => step(-1));
 	byId('nextMonth').addEventListener('click', () => step(1));
+	// Pulled down: the same month with fresh numbers
+	window.pbRefresh = () => openMonth(data ? data.month : undefined);
+	window.pbSwipe(byId('summary'), { allowed: (offset) => Boolean(neighbour(offset)), change: step });
 	toggles.forEach((button) => button.addEventListener('click', () => {
 		view = button.dataset.view;
 		render();

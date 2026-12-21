@@ -1,0 +1,49 @@
+.pull-refresh-indicator {
+	position: fixed;
+	top: 10px;
+	left: 50%;
+	transform: translate(-50%, -140%);
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.9);
+	border: 1px solid rgba(148, 163, 184, 0.45);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	opacity: 0;
+	pointer-events: none;
+	z-index: 2200;
+	transition: opacity 0.16s ease, border-color 0.16s ease;
+	will-change: opacity;
+	transform: translateZ(0);
+}
+
+.pull-refresh-indicator.visible {
+	opacity: 1;
+}
+
+.pull-refresh-indicator.ready {
+	border-color: rgba(54, 209, 165, 0.65);
+}
+
+.pull-refresh-arrow {
+	font-size: 14px;
+	line-height: 1;
+	color: #9edff0;
+	transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.pull-refresh-indicator.ready .pull-refresh-arrow {
+	transform: rotate(180deg);
+	color: #9be7d0;
+}
+
+.pull-refresh-text {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	color: #cbd5e1;
+	white-space: nowrap;
+}

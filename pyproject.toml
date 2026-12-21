@@ -28,4 +28,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-powerbuddy = ["static/*", "static/brands/*", "static/css/*", "static/scripts/*", "locales/*.json"]
+powerbuddy = ["static/*", "static/brands/*", "static/parts/*", "static/css/*", "static/scripts/*", "locales/*.json"]

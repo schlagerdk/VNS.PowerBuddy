@@ -12,6 +12,8 @@ from powerbuddy.i18n import current_language, get_catalog
 _SOURCE_TEMPLATE_PATH = Path(__file__).resolve().parent / "static" / "powerbuddy.html"
 _SOURCE_TEMPLATE_HTML = _SOURCE_TEMPLATE_PATH.read_text(encoding="utf-8") if _SOURCE_TEMPLATE_PATH.exists() else ""
 _STATS_TEMPLATE_PATH = _SOURCE_TEMPLATE_PATH.with_name("stats.html")
+# What the dashboard and the statistics have in common: header, menu, its dialogs and icons
+_PARTS_PATH = _SOURCE_TEMPLATE_PATH.with_name("parts")
 _ICON_CACHE_BUST = "20260519l"
 
 
@@ -22,7 +24,12 @@ def _icon_url_with_version(url: str) -> str:
 
 
 def _localize(html: str) -> str:
-    """Fill in the texts and the version, and give the page's script the catalog."""
+    """Fill in the shared parts, the texts and the version, and give the page's script the catalog."""
+    html = re.sub(
+        r"\{\{include:([a-z]+\.html)\}\}",
+        lambda m: (_PARTS_PATH / m.group(1)).read_text(encoding="utf-8").strip(),
+        html,
+    )
     language = current_language()
     catalog = get_catalog(language)
     html = re.sub(

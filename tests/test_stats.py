@@ -251,6 +251,9 @@ def test_the_numbers_need_a_login_and_the_page_does_not(database, monkeypatch):
 	page = http.get("/powerbuddy/stats")
 	assert page.status_code == 200
 	assert "{{" not in page.text and "window.PB_I18N" in page.text
+	# The same header and menu as the dashboard
+	for part in ("pbHeaderMenuButton", "pbHomeButton", "pbSettingsModal", "pbUpdateConfirmModal", "pullRefreshIndicator"):
+		assert page.text.count(f'id="{part}"') == 1
 	monkeypatch.setattr(main, "_dashboard_is_authorized", lambda request: True)
 	assert http.get("/powerbuddy/stats/data").json()["months"] == []
 
