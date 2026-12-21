@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="robots" content="noindex" />
+	<title>{{t:stats.title}} - PowerBuddy</title>
+	<link rel="apple-touch-icon" sizes="180x180" href="/powerbuddy/static/apple-touch-icon.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="/powerbuddy/static/favicon-32x32.png">
+	<link rel="icon" type="image/x-icon" href="/powerbuddy/static/favicon.ico">
+	<link rel="stylesheet" href="/powerbuddy/static/css/stats.css?v={{version}}" />
+</head>
+<body>
+	<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+		<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+		<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+		<symbol id="i-grid" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0V7Z"/><path d="M12 17v5"/></symbol>
+		<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 20V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/></symbol>
+		<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+		<symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21.5 10.7v2.6M7 10.7v2.6M10.7 10.7v2.6"/></symbol>
+	</svg>
+	<main class="page">
+		<header class="header">
+			<a id="back" class="icon-btn" href="/powerbuddy" title="{{t:stats.back}}" aria-label="{{t:stats.back}}"><svg aria-hidden="true"><use href="#i-left"></use></svg></a>
+			<h1>{{t:stats.title}}</h1>
+			<div id="monthNav" class="month-nav" role="group" aria-label="{{t:stats.chooseMonth}}" hidden>
+				<button id="previousMonth" type="button" title="{{t:stats.previousMonth}}" aria-label="{{t:stats.previousMonth}}"><svg aria-hidden="true"><use href="#i-left"></use></svg></button>
+				<span id="monthName" aria-live="polite"></span>
+				<button id="nextMonth" type="button" title="{{t:stats.nextMonth}}" aria-label="{{t:stats.nextMonth}}"><svg aria-hidden="true"><use href="#i-right"></use></svg></button>
+			</div>
+		</header>
+
+		<div id="message" class="card message" role="status">{{t:stats.loading}}</div>
+
+		<div id="content" class="content" hidden>
+			<section class="card summary">
+				<div class="bill">
+					<div class="label">{{t:stats.bill}}</div>
+					<div id="bill" class="bill-value"></div>
+					<div id="billMeta" class="meta"></div>
+				</div>
+				<div class="stat bought">
+					<div class="label"><svg aria-hidden="true"><use href="#i-grid"></use></svg>{{t:stats.bought}}</div>
+					<div id="bought" class="value"></div>
+					<div id="boughtMeta" class="meta"></div>
+				</div>
+				<div class="stat sold">
+					<div class="label"><svg aria-hidden="true"><use href="#i-export"></use></svg>{{t:stats.sold}}</div>
+					<div id="sold" class="value"></div>
+					<div id="soldMeta" class="meta"></div>
+				</div>
+				<div class="stat battery">
+					<div class="label"><svg aria-hidden="true"><use href="#i-battery"></use></svg>{{t:stats.batterySaved}}</div>
+					<div id="battery" class="value"></div>
+					<div class="meta">{{t:stats.batteryMeta}}</div>
+				</div>
+				<div class="stat solar">
+					<div class="label"><svg aria-hidden="true"><use href="#i-sun"></use></svg>{{t:stats.solarSaved}}</div>
+					<div id="solar" class="value"></div>
+					<div id="solarMeta" class="meta"></div>
+				</div>
+			</section>
+
+			<section class="card chart-card">
+				<div class="chart-head">
+					<div id="readout" class="readout" aria-live="polite">
+						<div id="readoutTitle" class="label"></div>
+						<div id="readoutValue" class="value"></div>
+						<div id="readoutMeta" class="meta"></div>
+					</div>
+					<div class="toggle" role="group" aria-label="{{t:stats.show}}">
+						<button type="button" data-view="days">{{t:stats.days}}</button>
+						<button type="button" data-view="months">{{t:stats.months}}</button>
+					</div>
+				</div>
+				<div id="chart" class="chart"></div>
+				<details class="numbers">
+					<summary>{{t:stats.numbers}}</summary>
+					<table>
+						<thead><tr><th id="periodHead" scope="col"></th><th scope="col">{{t:stats.bought}}</th><th scope="col">{{t:stats.sold}}</th><th scope="col">{{t:stats.bill}}</th></tr></thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</details>
+			</section>
+			<p id="note" class="note"></p>
+		</div>
+	</main>
+	<script src="/powerbuddy/static/scripts/stats.js?v={{version}}"></script>
+</body>
+</html>

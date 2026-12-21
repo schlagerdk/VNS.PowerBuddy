@@ -29,7 +29,7 @@ from pydantic import SecretStr
 
 from powerbuddy import __version__
 from powerbuddy.config import get_detected_battery_capacity_kwh, set_detected_battery_capacity_kwh, settings
-from powerbuddy.dashboard_ui import render_dashboard_html
+from powerbuddy.dashboard_ui import render_dashboard_html, render_stats_html
 from powerbuddy.database import init_db
 from powerbuddy.i18n import normalize_language, t
 from powerbuddy.models import PlanAction, PricePoint, SimulationPoint
@@ -50,7 +50,7 @@ from powerbuddy.schemas import (
     TariffOut,
     TariffHourOut,
 )
-from powerbuddy.services import charger, half_hour
+from powerbuddy.services import charger, half_hour, stats
 from powerbuddy.services.home_network import home_network
 from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
@@ -362,6 +362,14 @@ def _dashboard_apply_mode_state(html: str, pb_mode: str) -> str:
         html = re.sub(r'(<body\b[^>]*class=")([^"]*)(")', r'\1\2 overview-mode\3', html, count=1)
     else:
         html = re.sub(r'(<body\b[^>]*class=")([^"]*)\boverview-mode\b([^\"]*)(")', r'\1\2\3\4', html, count=1)
+    # For a frame on another page that shows the name itself: the whole dashboard, a lower one, or its key figures only
+    frame_classes = {
+        "embed": "embed-mode",
+        "compact": "embed-mode compact-mode",
+        "figures": "embed-mode figures-mode",
+    }.get(mode)
+    if frame_classes:
+        html = re.sub(r'<html\b', f'<html class="{frame_classes}"', html, count=1)
     html = re.sub(r'(<body\b[^>]*class=")\s+', r'\1', html, count=1)
     html = re.sub(r'\s{2,}', ' ', html)
     return html
@@ -851,6 +859,7 @@ openapi_tags = [
     {"name": "planning", "description": "Battery charge/discharge planning and simulation."},
     {"name": "kpi", "description": "Planning quality metrics and backtesting signals."},
     {"name": "inverter", "description": "Live inverter telemetry."},
+    {"name": "stats", "description": "What the electricity came to, per month and day."},
 ]
 
 app = FastAPI(
@@ -989,6 +998,20 @@ async def powerbuddy_dashboard_alias(request: Request, secret: str | None = None
 @app.get("/powerbuddy/dashboard", tags=["system"], summary="PowerBuddy dashboard nested alias for proxied /powerbuddy/dashboard route", response_class=HTMLResponse)
 async def powerbuddy_dashboard_nested_alias(request: Request, secret: str | None = None) -> Response:
     return await dashboard(request, secret=secret)
+
+
+@app.get("/powerbuddy/stats", tags=["stats"], summary="Statistics page", response_class=HTMLResponse)
+async def stats_page() -> HTMLResponse:
+    if not settings.dashboard_enabled:
+        raise HTTPException(status_code=404, detail="Dashboard disabled")
+    return HTMLResponse(render_stats_html())
+
+
+@app.get("/powerbuddy/stats/data", tags=["stats"], summary="Bought, sold and saved per month, and per day of one month")
+async def stats_data(request: Request, month: str | None = None) -> dict[str, object]:
+    if not _dashboard_is_authorized(request):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return await stats.month_report(month)
 
 
 @app.get("/dashboard", tags=["system"], summary="PowerBuddy dashboard", response_class=HTMLResponse)

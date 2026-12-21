@@ -40,6 +40,10 @@ class InverterClient:
     async def get_battery_capacity_kwh(self) -> float | None:
         return None
 
+    async def get_meter_counters_wh(self) -> tuple[float, float] | None:
+        """The electricity meter's counters for bought and sold energy, or None without a meter."""
+        return None
+
 
 class FroniusClient(InverterClient):
     def __init__(self, url: str) -> None:
@@ -181,6 +185,17 @@ class FroniusClient(InverterClient):
                 return data if isinstance(data, dict) else None
         except Exception:
             return None
+
+    async def get_meter_counters_wh(self) -> tuple[float, float] | None:
+        payload = await self._get_fronius_json("/solar_api/v1/GetMeterRealtimeData.cgi?Scope=System")
+        try:
+            for meter in payload["Body"]["Data"].values():
+                # Location 0 is the grid connection; others measure a part of the house
+                if int(meter["Meter_Location_Current"]) == 0:
+                    return float(meter["EnergyReal_WAC_Plus_Absolute"]), float(meter["EnergyReal_WAC_Minus_Absolute"])
+        except (AttributeError, KeyError, TypeError, ValueError):
+            pass
+        return None
 
     async def get_battery_capacity_kwh(self) -> float | None:
         # Prefer authenticated Fronius battery config, then fallback to storage realtime endpoint.

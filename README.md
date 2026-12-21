@@ -50,6 +50,7 @@ Core capabilities:
 - Supports manual plan overrides through the API.
 - Keeps existing day plans stable unless changed manually.
 - Includes a native FastAPI dashboard (`/dashboard`) for live overview, plan edits, and execution control.
+- Statistics page: the bill per month and day, bought and sold energy, and what the battery and the solar panels saved.
 - Optional Fronius Wattpilot control: live status, charge now, or allow charging once in a chosen period, with the charging mode and ID chip.
 - Winter rule: the four cheapest hours always charge, plus extra cheap hours in the overnight window.
 - Half-hour planning: each hour can hold one action or two different actions (first/second half), shown with split icons in the chart.
@@ -217,6 +218,8 @@ Selected endpoints:
 - `POST /execution/pause`
 - `POST /execution/start`
 - `GET /dashboard`
+- `GET /powerbuddy/stats` (statistics page)
+- `GET /powerbuddy/stats/data?month=YYYY-MM` (needs a dashboard login)
 - `GET /dashboard/state`
 - `GET /dashboard/auth/status`
 - `POST /dashboard/auth/login`
@@ -243,6 +246,13 @@ Dashboard access configuration:
 - `POWERBUDDY_DASHBOARD_SESSION_COOKIE`: dashboard session cookie name.
 - `POWERBUDDY_DASHBOARD_SESSION_TTL_SECONDS`: dashboard session lifetime.
 - `POWERBUDDY_DASHBOARD_ICON_URL`, `POWERBUDDY_DASHBOARD_FAVICON_URL`, `POWERBUDDY_DASHBOARD_APPLE_TOUCH_ICON_URL`: icon asset paths. Leave empty to use packaged local defaults under `/powerbuddy/static/...`.
+
+Showing it in a frame on another page of the same site:
+
+- `/powerbuddy?pbMode=embed`: the whole dashboard without its name, on a transparent background.
+- `/powerbuddy?pbMode=compact`: the same with everything in it, but lower: the figures on one line and a lower chart, which fills the frame when it is taller.
+- `/powerbuddy?pbMode=figures`: the key figures alone (price, consumption, grid, solar, battery and charger).
+- `/powerbuddy?pbMode=overview`: the price chart alone.
 
 Notes:
 

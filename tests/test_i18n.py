@@ -26,6 +26,8 @@ def test_all_used_keys_exist():
     sources = [
         ROOT / "static" / "powerbuddy.html",
         ROOT / "static" / "scripts" / "powerbuddy.js",
+        ROOT / "static" / "stats.html",
+        ROOT / "static" / "scripts" / "stats.js",
         ROOT / "main.py",
     ]
     used: set[str] = set()

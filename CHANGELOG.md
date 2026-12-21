@@ -2,6 +2,23 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.33 (unreleased)
+
+### Added
+- Statistics, in the menu: what the electricity came to per month and per day, bought and sold energy, the price paid
+  against the average price, and what the battery and the solar panels saved. It goes back as far as there are
+  measurements. Every hour is priced with the network tariff of its day and keeps its price when tariffs or taxes
+  change. Subscriptions are not included. Green, amber and red show what is good and bad.
+- The electricity meter's own counters are stored with every measurement (Fronius Smart Meter), so bought and sold
+  energy follows the meter from now on, also over a pause.
+- Three ways to show PowerBuddy in a frame on another page: `/powerbuddy?pbMode=embed` is the whole dashboard without
+  its name and with a transparent background, `/powerbuddy?pbMode=compact` is the same, also
+  the statistics, in about half the height or filling a taller frame, and `/powerbuddy?pbMode=figures` is the key
+  figures alone.
+
+### Changed
+- On a phone the key figures stand in the middle of their columns.
+
 ## 1.0.32 (2026-12-21)
 
 ### Added

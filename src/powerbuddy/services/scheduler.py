@@ -11,7 +11,7 @@ from powerbuddy.config import settings
 from powerbuddy.database import SessionLocal
 from powerbuddy.models import PlanAction, PlannerKPI, PowerSnapshot
 from powerbuddy.repositories import KPIRepository, PlanRepository, PowerRepository, PriceRepository, SimulationRepository
-from powerbuddy.services import charger
+from powerbuddy.services import charger, stats
 from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
 from powerbuddy.services.plan_processing import PreparedPlan
@@ -780,6 +780,7 @@ class PowerBuddyScheduler:
 
     async def snapshot_power(self) -> None:
         data = await self.inverter_client.get_realtime()
+        counters = await self.inverter_client.get_meter_counters_wh()
         snapshot = PowerSnapshot(
             timestamp=data.timestamp,
             grid_power_w=data.grid_power_w,
@@ -787,6 +788,8 @@ class PowerBuddyScheduler:
             pv_power_w=data.pv_power_w,
             battery_power_w=data.battery_power_w,
             battery_soc=data.battery_soc,
+            meter_import_wh=counters[0] if counters else None,
+            meter_export_wh=counters[1] if counters else None,
         )
         PowerRepository.add_snapshot(snapshot)
 
@@ -1277,6 +1280,9 @@ class PowerBuddyScheduler:
 
         # Power snapshot every 5 minutes
         self.scheduler.add_job(self.snapshot_power, "interval", minutes=5, id="power-snapshot")
+
+        # Statistics: every hour gets the price that applied then, also when nobody opens the page.
+        self.scheduler.add_job(stats.refresh, "interval", minutes=60, id="stats-refresh")
 
         # KPI and auto-tuning once per day.
         self.scheduler.add_job(

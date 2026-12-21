@@ -11,6 +11,7 @@ from powerbuddy.i18n import current_language, get_catalog
 
 _SOURCE_TEMPLATE_PATH = Path(__file__).resolve().parent / "static" / "powerbuddy.html"
 _SOURCE_TEMPLATE_HTML = _SOURCE_TEMPLATE_PATH.read_text(encoding="utf-8") if _SOURCE_TEMPLATE_PATH.exists() else ""
+_STATS_TEMPLATE_PATH = _SOURCE_TEMPLATE_PATH.with_name("stats.html")
 _ICON_CACHE_BUST = "20260519l"
 
 
@@ -18,6 +19,27 @@ def _icon_url_with_version(url: str) -> str:
     if "?" in url:
         return url
     return f"{url}?v={_ICON_CACHE_BUST}"
+
+
+def _localize(html: str) -> str:
+    """Fill in the texts and the version, and give the page's script the catalog."""
+    language = current_language()
+    catalog = get_catalog(language)
+    html = re.sub(
+        r"\{\{t:([A-Za-z0-9_.]+)\}\}",
+        lambda m: escape(catalog.get(m.group(1), m.group(1))),
+        html,
+    )
+    html = html.replace("{{version}}", escape(__version__))
+    html = html.replace('<html lang="da">', f'<html lang="{language}">', 1)
+    payload = json.dumps(catalog, ensure_ascii=False).replace("</", "<\\/")
+    i18n_script = f'<script>window.PB_LANG={json.dumps(language)};window.PB_I18N={payload};</script>\n\t'
+    script_tag = '<script src="/powerbuddy/static/scripts/'
+    return html.replace(script_tag, i18n_script + script_tag, 1)
+
+
+def render_stats_html() -> str:
+    return _localize(_STATS_TEMPLATE_PATH.read_text(encoding="utf-8"))
 
 
 def render_dashboard_html(*, title: str, icon_url: str, favicon_url: str, apple_touch_icon_url: str) -> str:
@@ -66,19 +88,7 @@ def render_dashboard_html(*, title: str, icon_url: str, favicon_url: str, apple_
             count=1,
             flags=re.S,
         )
-        language = current_language()
-        catalog = get_catalog(language)
-        html = re.sub(
-            r"\{\{t:([A-Za-z0-9_.]+)\}\}",
-            lambda m: escape(catalog.get(m.group(1), m.group(1))),
-            html,
-        )
-        html = html.replace("{{version}}", escape(__version__))
-        html = html.replace('<html lang="da">', f'<html lang="{language}">', 1)
-        payload = json.dumps(catalog, ensure_ascii=False).replace("</", "<\\/")
-        i18n_script = f'<script>window.PB_LANG={json.dumps(language)};window.PB_I18N={payload};</script>\n\t'
-        html = html.replace('<script src="/powerbuddy/static/scripts/powerbuddy.js', i18n_script + '<script src="/powerbuddy/static/scripts/powerbuddy.js', 1)
-        return html
+        return _localize(html)
 
     # Fail-safe fallback if template file is missing.
     return """<!DOCTYPE html>

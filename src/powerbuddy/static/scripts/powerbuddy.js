@@ -207,6 +207,8 @@
 
 				const isMobileViewport = mobileViewportQuery.matches;
 				const isCompactDesktopViewport = compactDesktopViewportQuery.matches;
+				// A low frame on another page: the chart fills what is left of the frame, also a tall one
+				const isCompactFrame = document.documentElement.classList.contains('compact-mode');
 
 				const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
 				const viewportBottom = viewportHeight;
@@ -217,11 +219,11 @@
 				const pageEl = chart.closest('.page');
 				const pagePaddingBottom = pageEl ? (Number.parseFloat(window.getComputedStyle(pageEl).paddingBottom || '0') || 0) : 0;
 				const structuralBottomSpace = (isMobileViewport || isOverviewMode) ? 0 : (chartMarginBottom + pagePaddingBottom);
-				const bottomGap = (isOverviewMode ? 20 : (isMobileViewport ? 42 : 20)) + structuralBottomSpace;
+				const bottomGap = isCompactFrame ? 8 : (isOverviewMode ? 20 : (isMobileViewport ? 42 : 20)) + structuralBottomSpace;
 				const chartOverhead = Math.max(0, chartRect.height - barsRect.height);
 				const availableHeight = viewportBottom - chartRect.top - bottomGap - chartOverhead;
-				const minHeight = isOverviewMode ? 140 : (isMobileViewport ? 96 : (isCompactDesktopViewport ? 264 : 292));
-				const maxHeight = isOverviewMode ? 492 : (isMobileViewport ? 320 : (isCompactDesktopViewport ? 464 : 492));
+				const minHeight = isCompactFrame ? 200 : isOverviewMode ? 140 : (isMobileViewport ? 96 : (isCompactDesktopViewport ? 264 : 292));
+				const maxHeight = isCompactFrame ? Infinity : isOverviewMode ? 492 : (isMobileViewport ? 320 : (isCompactDesktopViewport ? 464 : 492));
 				const clampedHeight = Math.min(maxHeight, Math.max(minHeight, Math.floor(availableHeight)));
 
 				chart.style.setProperty("--pb-chart-height", `${clampedHeight}px`);
@@ -2418,6 +2420,11 @@
 				item.addEventListener('click', () => {
 					const action = item.getAttribute('data-menu-action');
 					closeMenuPanel();
+					if (action === 'stats') {
+						const mode = new URLSearchParams(window.location.search).get('pbMode');
+						const embedded = mode === 'embed' || mode === 'compact';
+						window.location.href = `/powerbuddy/stats${embedded ? `?pbMode=${mode}` : ''}`;
+					}
 					if (action === 'logs') {
 						openLogModal();
 					}

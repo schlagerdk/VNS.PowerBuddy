@@ -13,9 +13,12 @@ pre-VAT values because VAT is proportional and does not change hour ranking.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from dataclasses import dataclass
 from datetime import date
+import time
 from pathlib import Path
 
 import httpx
@@ -35,7 +38,22 @@ _FALLBACK_NETWORK_ORE: list[float] = [
     15.926, 15.926, 15.926,                            # h21-23  (dag)
 ]
 
+# The price list allows few requests: after a failed one, wait before asking again
+_PERIODS_RETRY_SECONDS = 60.0
+
 _DATAHUB_URL = "https://api.energidataservice.dk/dataset/DatahubPricelist"
+
+
+@dataclass(slots=True)
+class NetworkTariffPeriod:
+    """The hourly network tariff (øre/kWh, excl. VAT) from one day until another (not included)."""
+
+    valid_from: date
+    valid_to: date
+    hourly_ore: list[float]
+
+    def covers(self, day: date) -> bool:
+        return self.valid_from <= day < self.valid_to
 
 
 class TariffService:
@@ -47,6 +65,10 @@ class TariffService:
     def __init__(self) -> None:
         self._cached_network: list[float] | None = None
         self._cache_date: date | None = None
+        self._cached_periods: list[NetworkTariffPeriod] | None = None
+        self._periods_date: date | None = None
+        self._periods_retry_at = 0.0
+        self._periods_lock = asyncio.Lock()
         self._manual_network_override: list[float] | None = None
         self._state_path = Path("./data/tariff_overrides.json")
         self._load_persisted_overrides()
@@ -64,21 +86,68 @@ class TariffService:
         if self._cached_network is not None and self._cache_date == today:
             return self._cached_network
 
-        try:
-            fetched = await self._fetch_nettarif_c(today)
-            if fetched and len(fetched) == 24:
-                self._cached_network = fetched
-                self._cache_date = today
-                logger.info(
-                    "Network tariff refreshed from DatahubPricelist: h17-20 peak = %.3f øre/kWh",
-                    fetched[17],
-                )
-                return fetched
-        except Exception as exc:
-            logger.warning("DatahubPricelist fetch failed (%s) — using fallback tariff", exc)
+        # The same answer serves the plan and the statistics: the price list allows few requests
+        periods = await self.get_network_tariff_periods() or []
+        current = next((period.hourly_ore for period in periods if period.covers(today)), None)
+        if current is not None:
+            self._cached_network = current
+            # The last known ones are used until today's can be fetched
+            self._cache_date = self._periods_date
+            logger.info(
+                "Network tariff refreshed from DatahubPricelist: h17-20 peak = %.3f øre/kWh",
+                current[17],
+            )
+            return current
 
         # Return fallback (but don't cache it against today so next run retries)
         return list(_FALLBACK_NETWORK_ORE)
+
+    async def get_network_tariff_periods(self) -> list[NetworkTariffPeriod] | None:
+        """
+        The network tariffs there have been, newest first, for pricing hours that are over.
+        The last ones known when they cannot be fetched. None when there are none: a past
+        hour is then priced later, not by a guess.
+        """
+        # One request at a time: those who wait get its answer
+        async with self._periods_lock:
+            return await self._network_tariff_periods()
+
+    async def _network_tariff_periods(self) -> list[NetworkTariffPeriod] | None:
+        if self._manual_network_override is not None:
+            return [NetworkTariffPeriod(date.min, date.max, list(self._manual_network_override))]
+        today = date.today()
+        if self._cached_periods is not None and self._periods_date == today:
+            return self._cached_periods
+        if time.monotonic() < self._periods_retry_at:
+            return self._cached_periods
+        params = {
+            "limit": 100,
+            "filter": json.dumps(
+                {"ChargeOwner": settings.tariff_network_owner, "ChargeTypeCode": settings.tariff_network_code}
+            ),
+            "sort": "ValidFrom DESC",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                resp = await client.get(_DATAHUB_URL, params=params)
+                resp.raise_for_status()
+                records = resp.json().get("records", [])
+            periods = [
+                NetworkTariffPeriod(
+                    date.fromisoformat(rec["ValidFrom"][:10]),
+                    date.fromisoformat(rec["ValidTo"][:10]) if rec.get("ValidTo") else date.max,
+                    self._hourly_ore(rec),
+                )
+                for rec in records
+            ]
+        except Exception as exc:
+            logger.warning("DatahubPricelist fetch failed (%s)", exc)
+            periods = []
+        if not periods:
+            self._periods_retry_at = time.monotonic() + _PERIODS_RETRY_SECONDS
+            return self._cached_periods
+        self._cached_periods, self._periods_date = periods, today
+        return periods
 
     def update_runtime_config(
         self,
@@ -102,6 +171,8 @@ class TariffService:
         # Invalidate cache so next read pulls new data if owner/code changed.
         self._cached_network = None
         self._cache_date = None
+        self._cached_periods = None
+        self._periods_retry_at = 0.0
         self._save_persisted_overrides()
 
     def set_manual_network_override(self, hourly_ore: list[float]) -> None:
@@ -131,32 +202,8 @@ class TariffService:
 
     # ── Private helpers ───────────────────────────────────────────────────────
 
-    async def _fetch_nettarif_c(self, day: date) -> list[float] | None:
-        """
-        Fetch the currently valid DT_C_01 record from DatahubPricelist.
-        Price{1}–Price{24} correspond to hours 0–23 in DKK/kWh; we convert to øre.
-        """
-        owner = settings.tariff_network_owner
-        code = settings.tariff_network_code
-
-        # Filter for records with ValidFrom ≤ today so we get the *currently active*
-        # tariff and not a future one that has not taken effect yet.
-        tomorrow = day.strftime("%Y-%m-%dT00:00")
-        params = {
-            "limit": 5,
-            "filter": f'{{"ChargeOwner":"{owner}","ChargeTypeCode":"{code}"}}',
-            "end": tomorrow,          # ValidFrom must be < tomorrow (i.e. ≤ today)
-            "sort": "ValidFrom DESC", # most recently started record first
-        }
-        async with httpx.AsyncClient(timeout=20) as client:
-            resp = await client.get(_DATAHUB_URL, params=params)
-            resp.raise_for_status()
-            records = resp.json().get("records", [])
-
-        if not records:
-            return None
-
-        rec = records[0]
+    @staticmethod
+    def _hourly_ore(rec: dict) -> list[float]:
         # Price fields are 1-indexed (Price1 = h00, Price24 = h23) in DKK/kWh.
         return [(rec.get(f"Price{i + 1}") or 0.0) * 100.0 for i in range(24)]
 

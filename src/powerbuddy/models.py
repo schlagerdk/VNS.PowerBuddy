@@ -62,6 +62,28 @@ class PowerSnapshot(Base):
     pv_power_w: Mapped[float] = mapped_column(Float, default=0)
     battery_power_w: Mapped[float] = mapped_column(Float, default=0)
     battery_soc: Mapped[float] = mapped_column(Float, default=0)
+    # The electricity meter's own counters, when the inverter has a meter
+    meter_import_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    meter_export_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class StatsHour(Base):
+    """One hour's energy (kWh) and the prices it had (øre per kWh, incl. VAT), for the statistics page."""
+
+    __tablename__ = "stats_hours"
+
+    # The hour's start, UTC
+    hour: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    import_kwh: Mapped[float] = mapped_column(Float, default=0)
+    export_kwh: Mapped[float] = mapped_column(Float, default=0)
+    load_kwh: Mapped[float] = mapped_column(Float, default=0)
+    pv_kwh: Mapped[float] = mapped_column(Float, default=0)
+    # What would have been bought and sold with the panels but no battery
+    no_battery_import_kwh: Mapped[float] = mapped_column(Float, default=0)
+    no_battery_export_kwh: Mapped[float] = mapped_column(Float, default=0)
+    # None until the hour's price is known
+    import_price_ore: Mapped[float | None] = mapped_column(Float, nullable=True)
+    export_price_ore: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class PlanAction(Base):

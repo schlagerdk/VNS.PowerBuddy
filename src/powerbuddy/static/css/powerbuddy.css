@@ -67,6 +67,93 @@
 			display: none;
 		}
 
+		/* In a frame on another page: that page has the name and the background */
+		html.embed-mode,
+		.embed-mode body {
+			background: transparent;
+		}
+
+		/* Room for the chart's ribbon, which reaches over its corner */
+		.embed-mode .page {
+			max-width: none;
+			padding: 10px;
+		}
+
+		.embed-mode .brand {
+			display: none;
+		}
+
+		.embed-mode .header {
+			justify-content: flex-end;
+			margin-bottom: 12px;
+		}
+
+		.embed-mode .chart-container {
+			margin-bottom: 0;
+		}
+
+		/* On a narrow frame the menu stands in the price card's empty corner */
+		@media (max-width: 900px) {
+			.embed-mode .page {
+				padding: 10px;
+			}
+
+			.embed-mode:not(.figures-mode) .hero-layout {
+				padding-top: 26px;
+			}
+
+			.embed-mode .header {
+				position: absolute;
+				top: 20px;
+				right: 20px;
+				margin: 0;
+			}
+		}
+
+		@media (max-width: 560px) {
+			.embed-mode:not(.figures-mode) .hero-layout {
+				padding-top: 58px;
+			}
+		}
+
+		/* The key figures alone, on the other page's own surface. They only show: that page opens the dashboard */
+		.figures-mode .header,
+		.figures-mode .chart-container,
+		.figures-mode .pull-refresh-indicator {
+			display: none;
+		}
+
+		.figures-mode .page {
+			display: grid;
+			align-items: center;
+			min-height: 100vh;
+			padding: 0;
+			pointer-events: none;
+		}
+
+		.figures-mode .hero-section {
+			margin: 0;
+		}
+
+		.figures-mode .hero-layout {
+			padding: 0;
+			border: 0;
+			background: none;
+			box-shadow: none;
+		}
+
+		/* A tall frame: larger figures rather than empty space around small ones */
+		@media (min-width: 560px) and (min-height: 440px) {
+			.figures-mode .hero-layout {
+				zoom: 1.45;
+			}
+		}
+
+		.figures-mode .pb-charger-actions,
+		.figures-mode .pb-charger::after {
+			display: none !important;
+		}
+
 		.page {
 			position: relative;
 			max-width: 1200px;
@@ -5601,10 +5688,33 @@
 			}
 
 			.hero-layout .hero-energy-stat {
-				grid-template-columns: 16px minmax(0, 1fr);
+				grid-template-columns: minmax(0, 1fr) 16px auto minmax(0, 1fr);
 				gap: 0 6px;
 				margin-top: 14px;
 				padding: 12px 0 14px;
+			}
+
+			/* Every number stands in the middle of its column, with its icon and label over it */
+			.hero-layout .hero-energy-stat-icon {
+				grid-column: 2;
+			}
+
+			.hero-layout .hero-energy-stat-label {
+				grid-column: 3;
+			}
+
+			.hero-layout .hero-energy-stat-value,
+			.hero-layout .hero-energy-stat-meta,
+			.hero-layout .hero-energy-stat-ev-inline,
+			.pb-consumption-source {
+				justify-self: center;
+				text-align: center;
+			}
+
+			.hero-layout .hero-energy-stat.consumption,
+			.hero-pane-price .current-hour,
+			.hero-pane-price .hero-col {
+				align-items: center;
 			}
 
 			.hero-layout .pb-stat-chip,
@@ -5702,5 +5812,110 @@
 			#pbChargerSetupForm .pb-claude-input {
 				flex: 1 1 40%;
 				font-size: 16px;
+			}
+		}
+
+		/* The whole dashboard in a low frame: the figures on one line, and a chart that fills the
+		   rest of the frame, but is never lower than this */
+		.compact-mode .page {
+			padding: 6px;
+		}
+
+		.compact-mode .header {
+			position: absolute;
+			top: 14px;
+			right: 14px;
+			margin: 0;
+		}
+
+		.compact-mode .pb-menu-button {
+			width: 34px;
+			height: 34px;
+			border-radius: 10px;
+		}
+
+		.compact-mode .hero-section {
+			margin-bottom: 8px;
+		}
+
+		.compact-mode.embed-mode .hero-layout {
+			padding: 10px 52px 0 14px;
+		}
+
+		.compact-mode .hero-layout .hero-price {
+			margin: 1px 0;
+			font-size: 26px;
+			line-height: 30px;
+		}
+
+		.compact-mode .hero-layout .hero-pane-price,
+		.compact-mode .hero-layout .hero-energy-stat {
+			align-self: start;
+			margin: 0;
+			padding: 0 0 10px;
+		}
+
+		.compact-mode .hero-layout .hero-energy-stat::after {
+			content: none;
+		}
+
+		.compact-mode .hero-layout .hero-energy-stat .hero-energy-stat-value,
+		.compact-mode .hero-layout .hero-energy-stat.consumption .hero-energy-stat-value {
+			margin: 1px 0;
+			padding: 0;
+			font-size: 19px;
+			font-weight: 700;
+			line-height: 30px;
+		}
+
+		.compact-mode .pb-consumption-source {
+			white-space: nowrap;
+		}
+
+		.compact-mode .hero-layout .pb-now-alert-text {
+			font-size: 11px;
+		}
+
+		.compact-mode .chart-container {
+			padding: 10px 12px 8px;
+		}
+
+		.compact-mode .chart-container .chart-top.no-chart-title {
+			min-height: 36px;
+			margin: 0;
+		}
+
+		.compact-mode .pb-chart-control-btn {
+			padding: 7px 10px;
+		}
+
+		.compact-mode .chart-scroll {
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+
+		.compact-mode .chart-container .chart-bars,
+		.compact-mode .chart-container.show-12 .chart-bars,
+		.compact-mode .chart-container.show-24 .chart-bars {
+			height: var(--pb-chart-height, 200px);
+			min-height: 200px;
+			max-height: none;
+		}
+
+		@media (max-width: 1199px) {
+			/* The charger's line goes under the menu button, to the card's edge */
+			.compact-mode .hero-layout .pb-charger {
+				margin-right: -38px;
+				padding: 7px 0;
+			}
+		}
+
+		@media (min-width: 561px) and (max-width: 900px) {
+			.compact-mode .hero-layout {
+				grid-template-columns: fit-content(180px) fit-content(120px) repeat(3, minmax(0, 1fr));
+			}
+
+			.compact-mode .hero-layout .hero-pane-price {
+				grid-column: auto;
 			}
 		}
