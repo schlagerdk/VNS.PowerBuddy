@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.34 (unreleased)
+## 1.0.34 (2026-12-21)
 
 ### Added
 - `POWERBUDDY_FEED_IN_SPOT_FEE_ORE` counts sold energy at the spot price less a fee, as many suppliers pay it, instead
