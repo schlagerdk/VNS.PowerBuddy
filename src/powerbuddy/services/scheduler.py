@@ -11,6 +11,7 @@ from powerbuddy.config import settings
 from powerbuddy.database import SessionLocal
 from powerbuddy.models import PlanAction, PlannerKPI, PowerSnapshot
 from powerbuddy.repositories import KPIRepository, PlanRepository, PowerRepository, PriceRepository, SimulationRepository
+from powerbuddy.services import charger
 from powerbuddy.services.inverter import get_inverter_client
 from powerbuddy.services.optimizer import released_next_day_prices
 from powerbuddy.services.plan_processing import PreparedPlan
@@ -44,6 +45,8 @@ class PowerBuddyScheduler:
         self._last_executed_signature: tuple[str, str, str] | None = None
         self._last_executed_at: datetime | None = None
         self._last_stale_check_at: datetime | None = None
+        # True once the battery has helped the car down to its limit
+        self._car_limit_reached = False
 
     # ------------------------------------------------------------------
     # Helpers
@@ -1034,6 +1037,25 @@ class PowerBuddyScheduler:
             bounded_ratio,
         )
 
+    async def _action_while_car_charges(self, action: str) -> str:
+        """The plan's action, changed while the car charges to what was chosen for the battery with the charging."""
+        limit = charger.controller.battery_limit_now() if charger.is_configured() else None
+        if limit is None:
+            self._car_limit_reached = False
+            return action
+        # A battery that is being filled goes on with it
+        if action not in ("auto", "hold"):
+            return action
+        if limit >= 100:
+            return "hold"
+        try:
+            soc = float((await self.inverter_client.get_realtime()).battery_soc)
+        except Exception:
+            return action
+        # Some room above the limit, so the battery does not go on and off around it
+        self._car_limit_reached = soc <= limit + (2 if self._car_limit_reached else 0)
+        return "hold" if self._car_limit_reached else "auto"
+
     async def execute_current_plan_action(self) -> None:
         """
         Execution layer: applies the currently active plan action to inverter.
@@ -1136,6 +1158,12 @@ class PowerBuddyScheduler:
                     )
             except Exception:
                 pass
+
+        if not current_is_manual_override:
+            chosen_action = await self._action_while_car_charges(runtime_action)
+            if chosen_action != runtime_action:
+                logger.debug("The car charges: %s instead of %s", chosen_action, runtime_action)
+                runtime_action, current_charge_power_w = chosen_action, None
 
         power_signature = "" if current_charge_power_w is None else f"{current_charge_power_w:.1f}"
         signature = (runtime_action, current_start.isoformat(), f"{current_end.isoformat()}|{power_signature}")

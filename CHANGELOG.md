@@ -2,6 +2,26 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.32 (unreleased)
+
+### Added
+- The car can be ready by a time: choose when, and how many kWh it gets at least, and PowerBuddy charges in the
+  cheapest hours until then, by the dashboard's own prices. The dialog shows the hours, the energy and the cost, and
+  says so when there is not enough time. What the car has had is measured: a car that charges slower gets more hours.
+  While tomorrow's prices are not known they are estimated from the day before. It can repeat on chosen weekdays, and
+  Eco takes more than the chosen energy in the hours at or under the max price.
+- For each charging it can be chosen whether the home battery is saved or used for the car, and how much must be left
+  in it; at that level the car charges from the grid only. It applies while the car charges, also to the rest of the house. A battery the plan is filling goes on being
+  filled, and an hour set by hand is left as it is. Charging that was planned before this follows the battery plan.
+- The dialog starts on what it recommends for the battery, and down to what level: from the prices, the battery's
+  expected level, what the house is expected to need in the dearer hours, and what filling it again costs. When
+  something else is chosen it shows the recommendation and why, with a button to follow it.
+
+### Fixed
+- The dialogs for charging the car and for an hour's action scroll when they are taller than the screen, as on a
+  phone, with their title and close button in place. Scrolling them does not pull to refresh the page, and a scroll
+  that starts on the price chart does not change the chosen period.
+
 ## 1.0.31 (2026-12-20)
 
 ### Added

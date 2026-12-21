@@ -18,6 +18,7 @@ from powerbuddy import main
 from powerbuddy.config import settings
 from powerbuddy.database import Base
 from powerbuddy.services import charger
+from powerbuddy.services.charger_advice import BatteryOutlook, HourOutlook, advise
 from powerbuddy.services.wattpilot_link import WattpilotError, WattpilotLink, auth_response, check_login, hash_password
 
 HOUR = 3600.0
@@ -332,6 +333,219 @@ def test_commands_need_a_login(setup, monkeypatch):
 	monkeypatch.setattr(main, "_dashboard_is_authorized", lambda request: False)
 	assert TestClient(main.app).post("/dashboard/settings/action", json={"action": "charger-stop"}).status_code == 401
 	assert link.writes == []
+
+
+def _ready_setup(controller, prices):
+	async def known(first, count):
+		return {hour: price for hour, price in prices.items() if first <= hour < first + count * HOUR}
+
+	controller.prices = known
+
+
+def _this_hour() -> datetime:
+	return datetime.now(ZoneInfo("Europe/Copenhagen")).replace(minute=0, second=0, microsecond=0)
+
+
+def test_a_plan_to_be_ready_charges_in_the_cheapest_hours_and_stops_at_its_energy(setup, monkeypatch):
+	link, controller = setup
+	monkeypatch.setattr(settings, "wattpilot_charge_kw", 11.0)
+	now = _this_hour().timestamp()
+	hours = [now + i * HOUR for i in range(10)]
+	price = dict(zip(hours, (3, 3, 3, 1.0, 1.2, 3, 0.9, 3, 3, 3)))
+	_ready_setup(controller, price)
+
+	async def scenario():
+		await controller.ready_by(datetime.fromtimestamp(hours[-1] + HOUR, ZoneInfo("Europe/Copenhagen")), 30, charger.MODE_STANDARD, 1)
+		assert list(controller.ready.shares) == [hours[3], hours[4], hours[6]]
+		assert link.status["frc"] == charger.FORCE_OFF
+		assert charger.overview()["charger_state"] == "ready_wait"
+
+		link.status["wh"] = 5000
+		charged_in = []
+		for minute in range(0, 600, 5):
+			moment = now + minute * 60
+			await controller.tick(moment)
+			if link.status["frc"] == charger.FORCE_ON:
+				charged_in.append(moment - moment % HOUR)
+				link.status["wh"] += 11000 * 5 / 60
+				link.status.update(car=charger.CAR_CHARGING, nrg=[0] * 11 + [11000])
+			else:
+				link.status.update(car=charger.CAR_WAITING, nrg=[0] * 12)
+		assert set(charged_in) == {hours[3], hours[4], hours[6]}
+		assert 30 <= controller.load().charged_kwh < 31.5
+		assert charger.overview()["charger_state"] == "ready_done"
+
+	asyncio.run(scenario())
+
+
+def test_a_car_that_charges_slower_than_expected_gets_more_hours(setup, monkeypatch):
+	link, controller = setup
+	monkeypatch.setattr(settings, "wattpilot_charge_kw", 11.0)
+	now = _this_hour().timestamp()
+	prices = {now + i * HOUR: 1.0 + i / 10 for i in range(8)}
+	_ready_setup(controller, prices)
+
+	async def scenario():
+		end = datetime.fromtimestamp(now + 8 * HOUR, ZoneInfo("Europe/Copenhagen"))
+		await controller.ready_by(end, 20, charger.MODE_STANDARD, 1)
+		link.status["wh"] = 0
+		for minute in range(0, 480):
+			await controller.tick(now + minute * 60)
+			charging = link.status["frc"] == charger.FORCE_ON
+			link.status["wh"] += 3700 / 60 if charging else 0
+			link.status.update(car=2 if charging else 3, nrg=[0] * 11 + [3700 if charging else 0])
+		assert controller.load().charged_kwh >= 19.9
+		await controller.tick(end.timestamp())
+		assert link.status["frc"] == charger.FORCE_OFF and controller.load().mode == "blocked"
+
+	asyncio.run(scenario())
+
+
+def test_too_little_time_uses_every_hour_and_an_unknown_price_is_the_day_befores():
+	now = 1_800_000_000 - 1_800_000_000 % HOUR
+	chosen = charger.choose_hours(now + 1800, now + 2 * HOUR, 60, 11, {now: 1.0, now + HOUR: 2.0})
+	assert chosen.shares == {now: 0.5, now + HOUR: 1.0} and chosen.reachable_kwh == 16.5 and not chosen.estimated
+	yesterday = {now - 23 * HOUR: 0.5}
+	chosen = charger.choose_hours(now, now + 3 * HOUR, 5, 11, {now: 1.0, now + 2 * HOUR: 1.0, **yesterday})
+	assert list(chosen.shares) == [now + HOUR] and chosen.estimated
+
+
+def test_the_energy_goes_on_from_where_it_was_after_a_restart_and_a_new_plug(setup):
+	link, controller = setup
+	end = _this_hour() + timedelta(hours=9)
+
+	async def scenario():
+		link.status["wh"] = 1000
+		await controller.ready_by(end, 40, charger.MODE_STANDARD, 1, battery_limit=40)
+		now = datetime.now().timestamp()
+		link.status["wh"] = 6000
+		await charger.ChargerController(link).tick(now + 5)
+		link.status["wh"] = 2000
+		await charger.ChargerController(link).tick(now + 10)
+		assert controller.load().charged_kwh == pytest.approx(7.0)
+		assert controller.load().battery_limit == 40
+
+	asyncio.run(scenario())
+
+
+def test_eco_takes_more_than_the_energy_in_the_hours_under_the_max_price(setup):
+	link, controller = setup
+	now = _this_hour().timestamp()
+	_ready_setup(controller, {now: 1.0, now + HOUR: 2.0, now + 2 * HOUR: 3.0})
+
+	async def scenario():
+		end = datetime.fromtimestamp(now + 3 * HOUR, ZoneInfo("Europe/Copenhagen"))
+		await controller.ready_by(end, 5, charger.MODE_ECO, 1, 2.0)
+		link.status["wh"] = 0
+		await controller.tick()
+		link.status["wh"] = 6000
+		for hour, force in ((1, charger.FORCE_ON), (2, charger.FORCE_OFF)):
+			await controller.tick(now + hour * HOUR + 10)
+			assert link.status["frc"] == force
+
+	asyncio.run(scenario())
+
+
+def test_a_plan_to_be_ready_repeats_on_the_days_it_is_to_be_ready(setup):
+	link, controller = setup
+	end = (_this_hour() + timedelta(days=1)).replace(hour=7)
+	days = charger.parse_repeat({"repeat": [end.weekday(), (end.weekday() + 3) % 7]})
+
+	async def scenario():
+		await controller.ready_by(end, 30, charger.MODE_STANDARD, 1, None, days, 100)
+		await controller.tick(end.timestamp())
+		control = controller.load()
+		following = end + timedelta(days=3)
+		assert (control.mode, control.target_kwh, control.battery_limit) == ("scheduled", 30, 100)
+		assert control.end_epoch == following.timestamp()
+		assert control.start_epoch == (following - timedelta(days=1)).timestamp()
+		assert not control.charged_kwh and link.status["frc"] == charger.FORCE_OFF
+
+	asyncio.run(scenario())
+
+
+def test_the_battery_choice_counts_only_while_the_car_charges(setup):
+	link, controller = setup
+
+	async def scenario():
+		await controller.start(charger.MODE_STANDARD, 1, None, 40)
+		assert controller.battery_limit_now() is None
+		link.status["car"] = charger.CAR_CHARGING
+		assert controller.battery_limit_now() == 40
+		await controller.stop()
+		assert controller.battery_limit_now() is None
+
+	asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("limit, soc, plan, expected", [
+	(None, 80, "auto", "auto"),
+	(100, 80, "auto", "hold"),
+	(100, 80, "charge", "charge"),
+	(40, 80, "hold", "auto"),
+	(40, 80, "auto", "auto"),
+	(40, 40, "auto", "hold"),
+	(40, 80, "charge", "charge"),
+])
+def test_the_inverter_follows_the_battery_choice_while_the_car_charges(monkeypatch, limit, soc, plan, expected):
+	monkeypatch.setattr(charger, "is_configured", lambda: True)
+	monkeypatch.setattr(charger.controller, "battery_limit_now", lambda: limit)
+
+	class Inverter:
+		async def get_realtime(self):
+			return type("Realtime", (), {"battery_soc": soc})()
+
+	monkeypatch.setattr(main.scheduler, "inverter_client", Inverter())
+	monkeypatch.setattr(main.scheduler, "_car_limit_reached", False)
+	assert asyncio.run(main.scheduler._action_while_car_charges(plan)) == expected
+
+
+def _outlook(prices, net=2.0, refills=()):
+	return [HourOutlook(i * HOUR, price, net, i in refills) for i, price in enumerate(prices)]
+
+
+def test_the_battery_advice():
+	battery = BatteryOutlook(soc=90, capacity_kwh=20, min_soc=5, wear=0.05)
+	# Cheap now and dear later: the house needs all of it
+	advice = advise(_outlook([1, 1, 3, 3, 3, 3, 3, 3, 3, 3]), {0.0, HOUR}, battery)
+	assert (advice["use"], advice["reason"], advice["later_price"]) == (False, "house", 3.0)
+	# Dear now, with two dear hours before the plan fills it again cheaply: the rest may go to the car
+	advice = advise(_outlook([3, 3.5, 3.5, 1, 1], refills=(3,)), {0.0}, battery)
+	assert (advice["use"], advice["reason"], advice["limit"]) == (True, "spare", 30)
+	# Nothing dear is coming, but filling it again costs more than the grid does now
+	assert advise(_outlook([1, 1, 1, 1]), {0.0}, battery)["reason"] == "refill"
+	assert advise(_outlook([1, 1], refills=(0,)), {0.0}, battery)["reason"] == "filling"
+	assert advise(_outlook([None, 1]), {0.0}, battery)["reason"] == "unknown"
+	battery.soc = 8
+	assert advise(_outlook([3, 1, 1]), {0.0}, battery)["reason"] == "empty"
+	assert not advise(_outlook([3, 1, 1]), set(), battery)["use"]
+
+
+def test_the_preview_and_the_plan_through_the_dashboard(setup, monkeypatch):
+	link, controller = setup
+	monkeypatch.setattr(main, "_dashboard_is_authorized", lambda request: True)
+	now = _this_hour().timestamp()
+	_ready_setup(controller, {now + i * HOUR: 3.0 - i / 10 for i in range(-24, 12)})
+
+	async def outlook(moment, prices):
+		return [HourOutlook(now + i * HOUR, prices.get(now + i * HOUR), 1.0) for i in range(12)], {now + 5 * HOUR: 60.0}
+
+	monkeypatch.setattr(main, "_charger_outlook", outlook)
+	http = TestClient(main.app)
+	end = _this_hour() + timedelta(hours=8)
+	payload = {"kind": "ready", "mode": "standard", "chip": 1, "kwh": 20, "end": end.isoformat(), "battery": 40}
+
+	body = http.post("/dashboard/settings/action", json={"action": "charger-preview", **payload}).json()
+	assert body["hours"] == [now + 6 * HOUR, now + 7 * HOUR] and body["enough"] and not body["estimated"]
+	assert body["battery"]["soc"] == 60
+	assert link.writes == []
+
+	body = http.post("/dashboard/settings/action", json={"action": "charger-ready", **payload}).json()
+	assert (body["charger_target_kwh"], body["charger_battery_limit"]) == (20, 40)
+	assert body["charger_next_epoch"] == now + 6 * HOUR
+	for wrong, detail in (({"kwh": 0}, "invalid_target"), ({"battery": 101}, "invalid_battery"), ({"end": "x"}, "invalid_window")):
+		reply = http.post("/dashboard/settings/action", json={"action": "charger-ready", **payload, **wrong})
+		assert reply.json()["detail"] == detail
 
 
 @pytest.mark.parametrize("password, line", [("plain-1", "plain-1"), ("a#b $c\"d", "'a#b $c\"d'")])

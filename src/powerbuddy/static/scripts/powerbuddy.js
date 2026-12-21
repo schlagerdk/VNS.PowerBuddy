@@ -1325,7 +1325,11 @@
 				if (saveActionButton) saveActionButton.disabled = true;
 				setStatus(pbT('action.saving'), false);
 				const setBusy = (on, text) => {
-					if (busyOverlay) busyOverlay.hidden = !on;
+					if (busyOverlay) {
+						busyOverlay.hidden = !on;
+						// It covers the top of the dialog's body, which may be scrolled down to its button
+						if (on) busyOverlay.parentElement.scrollTop = 0;
+					}
 					if (busyText && text) busyText.textContent = text;
 				};
 				const totalSlots = 1 + (rangeActive ? rangeExtra() : 0);
@@ -2513,7 +2517,7 @@
 					return false;
 				}
 
-				if (target.closest('.pb-log-modal.open, .pb-menu-panel.open')) {
+				if (target.closest('.pb-log-modal.open, .pb-action-modal.open, .pb-menu-panel.open')) {
 					return true;
 				}
 
@@ -3071,7 +3075,13 @@
 			const el = (id) => document.getElementById(id);
 			// Below this width the card has its own buttons; at or above it the whole card opens the dialog
 			const wide = window.matchMedia('(min-width: 901px) and (max-width: 1199px)');
-			const choice = { when: 'now', mode: 'standard', chip: 0, maxPrice: 2, maxTouched: false, repeat: false, days: new Set() };
+			const choice = { when: 'now', mode: 'standard', chip: 0, maxPrice: 2, maxTouched: false, repeat: false, days: new Set(), ready: 0, kwh: 30, battery: 'save', batteryLimit: 50, batteryTouched: false, limitTouched: false };
+			// What the server says about the choices: the hours a plan to be ready by a time charges in, and the battery advice
+			let preview = null;
+			let previewKey = '';
+			let previewTimer = null;
+			let batteryControl = false;
+			let batteryMin = 5;
 			// The hours that can be chosen, from this one to the end of tomorrow, and the first and last one chosen
 			const hours = [];
 			let pick = { start: null, end: null };
@@ -3225,6 +3235,13 @@
 				if (what === 'price') {
 					choice.maxPrice = Math.min(20, Math.max(0.1, Math.round(((choice.maxPrice || 2) + by * 0.1) * 10) / 10));
 					choice.maxTouched = true;
+				} else if (what === 'ready') {
+					choice.ready = Math.min(hours.length - 1, Math.max(0, choice.ready + by));
+				} else if (what === 'kwh') {
+					choice.kwh = Math.min(150, Math.max(5, (Math.round(choice.kwh / 5) + by) * 5));
+				} else if (what === 'battery') {
+					choice.batteryLimit = Math.min(95, Math.max(batteryLowest(), (Math.round(choice.batteryLimit / 5) + by) * 5));
+					choice.batteryTouched = choice.limitTouched = true;
 				} else if (what === 'start') {
 					pick.start = Math.min(pick.end, Math.max(0, pick.start + by));
 				} else {
@@ -3239,7 +3256,9 @@
 			// Eco starts at the average price of the period, or of this hour when charging now, until it is changed
 			function defaultMaxPrice() {
 				if (choice.maxTouched) return;
-				const chosen = choice.when === 'once' ? hours.slice(pick.start, pick.end + 1) : hours.slice(0, 1);
+				let chosen = hours.slice(0, 1);
+				if (choice.when === 'once') chosen = hours.slice(pick.start, pick.end + 1);
+				else if (choice.when === 'ready') chosen = hours.slice(0, choice.ready + 1);
 				const known = chosen.filter((hour) => hour.price !== null);
 				const average = known.length ? known.reduce((sum, hour) => sum + hour.price, 0) / known.length : 2;
 				choice.maxPrice = Math.max(0.1, Math.round(average * 10) / 10);
@@ -3290,6 +3309,7 @@
 					const index = Number(bar.dataset.hour);
 					bar.classList.toggle('is-in', index >= range.start && index <= range.end);
 					bar.classList.toggle('is-over', over(hours[index]));
+					bar.classList.remove('is-extra');
 				});
 				const limit = el('pbChargerLimitLine');
 				limit.hidden = !eco();
@@ -3298,11 +3318,8 @@
 				if (once) {
 					const start = hours[pick.start].date;
 					const end = hourAfter(hours[pick.end].date);
-					[['pbChargerStartText', start], ['pbChargerEndText', end]].forEach(([id, date]) => {
-						const day = document.createElement('small');
-						day.textContent = dayText(date);
-						el(id).replaceChildren(day, clockText(date));
-					});
+					stamp(el('pbChargerStartText'), start);
+					stamp(el('pbChargerEndText'), end);
 				}
 				const charged = [];
 				for (let index = range.start; index <= range.end; index += 1) {
@@ -3322,6 +3339,125 @@
 					? { text: `${clockText(run[0] === 0 ? new Date() : hours[run[0]].date)}–${clockText(hourAfter(hours[run[run.length - 1]].date))}`, note: dayText(hours[run[0]].date) }
 					: { text: '–', note: pbT('charger.noCheapHour') };
 				paintFacts(run, first);
+			}
+
+			const batteryLowest = () => Math.ceil((batteryMin + 5) / 5) * 5;
+			const readyEnd = () => hourAfter(hours[choice.ready].date);
+
+			function stamp(output, date) {
+				const day = document.createElement('small');
+				day.textContent = dayText(date);
+				output.replaceChildren(day, clockText(date));
+			}
+
+			// Ready by a time: the chart shows the hours the server chose, and the facts what they give and cost
+			function paintReady() {
+				const strip = el('pbChargerHours');
+				const chosen = new Set(preview ? preview.hours : []);
+				const extra = new Set(preview ? preview.extra_hours : []);
+				strip.classList.add('is-fixed');
+				strip.querySelectorAll('.pb-charger-bar').forEach((bar) => {
+					const epoch = hours[Number(bar.dataset.hour)].date.getTime() / 1000;
+					bar.classList.toggle('is-in', chosen.has(epoch));
+					bar.classList.toggle('is-extra', extra.has(epoch));
+					bar.classList.remove('is-over');
+				});
+				el('pbChargerLimitLine').hidden = !eco();
+				el('pbChargerLimitLine').style.bottom = `${Math.min(100, (choice.maxPrice / (Number(strip.dataset.top) || 1)) * 100)}%`;
+				stamp(el('pbChargerReadyText'), readyEnd());
+				el('pbChargerKwhText').textContent = `${choice.kwh} kWh`;
+				const note = el('pbChargerReadyNote');
+				note.hidden = true;
+				if (!preview) {
+					['pbChargerFactWhen', 'pbChargerFactEnergy', 'pbChargerFactCost'].forEach((id) => fact(id, '–'));
+					return;
+				}
+				const list = preview.hours;
+				const whole = list.length > 0 && list[list.length - 1] - list[0] === (list.length - 1) * 3600;
+				const from = new Date(Math.max(list[0] * 1000 || 0, Date.now()));
+				const to = new Date(Math.min((list[list.length - 1] + 3600) * 1000, readyEnd().getTime()));
+				fact('pbChargerFactWhen', whole ? `${clockText(from)}–${clockText(to)}` : pbT('charger.duration.many', { count: list.length }),
+					whole ? dayText(from) : pbT('charger.firstAt', { time: clockText(from) }));
+				fact('pbChargerFactEnergy', `${eco() && preview.extra_hours.length ? '≥' : '≈'} ${pbDecimal(preview.energy_kwh.toFixed(0))} kWh`,
+					pbT('charger.atPower', { power: pbDecimal(String(chargeKw)) }));
+				const price = preview.average_price;
+				fact('pbChargerFactCost', price === null ? '–' : `≈ ${pbDecimal((price * preview.energy_kwh).toFixed(0))} kr`,
+					price === null ? '' : pbT('charger.average', { price: pbDecimal(price.toFixed(2)) }));
+				note.hidden = preview.enough && !preview.estimated;
+				note.classList.toggle('is-wrong', !preview.enough);
+				note.textContent = preview.enough
+					? pbT('charger.readyEstimated')
+					: pbT('charger.readyShort', { energy: pbDecimal(preview.energy_kwh.toFixed(0)), target: choice.kwh });
+			}
+
+			function batteryValue() {
+				if (!batteryControl) return null;
+				return choice.battery === 'save' ? 100 : choice.batteryLimit;
+			}
+
+			// A limit that leaves the battery something to give; near full, it is of no use to choose it
+			const keepable = (advice) => advice.limit <= 80;
+
+			function paintBattery() {
+				el('pbChargerBattery').hidden = !batteryControl;
+				if (!batteryControl) return;
+				const advice = preview && preview.battery;
+				if (advice && !choice.batteryTouched) choice.battery = advice.use ? 'use' : 'save';
+				if (advice && !choice.limitTouched) choice.batteryLimit = keepable(advice) ? Math.max(batteryLowest(), advice.limit) : 50;
+				form.querySelectorAll('[data-charger-group="battery"] [data-value]').forEach((button) => {
+					const selected = button.dataset.value === choice.battery;
+					button.classList.toggle('is-selected', selected);
+					button.setAttribute('aria-pressed', String(selected));
+				});
+				el('pbChargerBatteryLimit').hidden = choice.battery !== 'use';
+				const label = document.createElement('small');
+				label.textContent = pbT('charger.batteryLeave');
+				el('pbChargerBatteryText').replaceChildren(label, `${choice.batteryLimit} %`);
+				el('pbChargerBatteryNote').textContent = pbT('charger.batteryLimitNote', { limit: choice.batteryLimit });
+				// The advice is only shown when something else is chosen
+				const followed = !advice || ((choice.battery === 'use') === advice.use && (!advice.use || choice.batteryLimit === advice.limit));
+				el('pbChargerAdvice').hidden = followed;
+				if (followed) return;
+				const price = (value) => (typeof value === 'number' ? kr(value) : '–');
+				el('pbChargerAdviceTitle').textContent = advice.use
+					? pbT('charger.advice.use', { limit: advice.limit })
+					: pbT('charger.advice.save');
+				let text = pbT(`charger.advice.${advice.reason}`, {
+					car: price(advice.car_price), later: price(advice.later_price), refill: price(advice.refill_price),
+					spare: pbDecimal(String(advice.spare_kwh || 0)), soc: advice.soc || 0,
+				});
+				if (choice.battery === 'use' && !advice.use && keepable(advice) && advice.reason !== 'unknown') {
+					text += ` ${pbT('charger.advice.limit', { limit: advice.limit })}`;
+				}
+				if (advice.estimated && advice.reason !== 'unknown') text += ` ${pbT('charger.advice.estimated')}`;
+				el('pbChargerAdviceText').textContent = text;
+			}
+
+			// Ask again only when a choice changes the answer, and once the choosing has paused
+			function askPreview() {
+				const payload = { action: 'charger-preview', kind: { now: 'now', once: 'window', ready: 'ready' }[choice.when], mode: choice.mode, chip: choice.chip };
+				if (eco()) payload.max_price = choice.maxPrice;
+				if (choice.when === 'ready') Object.assign(payload, { end: localText(readyEnd()), kwh: choice.kwh });
+				else if (choice.when === 'once') {
+					if (!chosenWindow()) return;
+					Object.assign(payload, chosenWindow());
+				}
+				const key = JSON.stringify(payload);
+				if (key === previewKey) return;
+				previewKey = key;
+				window.clearTimeout(previewTimer);
+				previewTimer = window.setTimeout(async () => {
+					let answer = null;
+					try {
+						answer = await post(payload);
+					} catch (_) {
+						// Without an answer the choices still stand; there is only no advice
+					}
+					if (key !== previewKey) return;
+					preview = answer;
+					if (choice.when === 'ready') paintReady();
+					paintBattery();
+				}, preview ? 250 : 0);
 			}
 
 			function paintLimit() {
@@ -3367,9 +3503,10 @@
 
 			// A plan that repeats: its first charging is the one the chart shows; the others follow on the chosen days
 			function paintRepeat() {
-				const once = choice.when === 'once';
-				el('pbChargerRepeatBox').hidden = !once;
-				if (!once) return;
+				const planned = choice.when !== 'now';
+				const ready = choice.when === 'ready';
+				el('pbChargerRepeatBox').hidden = !planned;
+				if (!planned) return;
 				el('pbChargerRepeat').checked = choice.repeat;
 				el('pbChargerWeekdays').hidden = !choice.repeat;
 				el('pbChargerWeekdays').querySelectorAll('button').forEach((button) => {
@@ -3378,20 +3515,20 @@
 					button.setAttribute('aria-pressed', String(selected));
 				});
 				const repeatText = choice.repeat && choice.days.size
-					? pbT('charger.repeatOn', { days: daysText(choice.days) })
+					? pbT(ready ? 'charger.repeatOnReady' : 'charger.repeatOn', { days: daysText(choice.days) })
 					: pbT('charger.repeatOff');
 				el('pbChargerRepeatText').textContent = repeatText.charAt(0).toUpperCase() + repeatText.slice(1);
 				const note = el('pbChargerRepeatNote');
 				note.hidden = !choice.repeat;
 				note.classList.toggle('is-wrong', repeatProblem() !== '');
-				note.textContent = repeatProblem() || pbT(eco() ? 'charger.repeatNoteEco' : 'charger.repeatNote');
+				note.textContent = repeatProblem() || pbT(ready ? 'charger.repeatNoteReady' : eco() ? 'charger.repeatNoteEco' : 'charger.repeatNote');
 				el('pbChargerFactWhen').querySelector('span').textContent = pbT(choice.repeat ? 'charger.facts.first' : 'charger.facts.hours');
 			}
 
 			function repeatProblem() {
 				if (!choice.repeat || pick.start === null) return '';
 				if (!choice.days.size) return pbT('charger.repeatNoDay');
-				return pick.end - pick.start + 1 > 24 ? pbT('charger.repeatTooLong') : '';
+				return choice.when === 'once' && pick.end - pick.start + 1 > 24 ? pbT('charger.repeatTooLong') : '';
 			}
 
 			function chosenWindow() {
@@ -3482,23 +3619,46 @@
 					button.setAttribute('aria-pressed', String(selected));
 				});
 				const once = choice.when === 'once';
-				el('pbChargerWindow').hidden = !once && !eco();
-				el('pbChargerFactWhen').querySelector('span').textContent = pbT(once ? 'charger.facts.hours' : 'charger.facts.next');
-				el('pbChargerSubmitText').textContent = pbT(once ? 'charger.schedule' : 'charger.start');
+				const ready = choice.when === 'ready';
+				const planned = once || ready;
+				el('pbChargerWindow').hidden = !planned && !eco();
+				el('pbChargerReady').hidden = !ready;
+				el('pbChargerReadyNote').hidden = true;
+				el('pbChargerPeriodLabel').textContent = pbT(ready ? 'charger.cheapest' : 'charger.period');
+				el('pbChargerHours').classList.toggle('is-ready', ready);
+				el('pbChargerFactWhen').querySelector('span').textContent = pbT(planned ? 'charger.facts.hours' : 'charger.facts.next');
+				el('pbChargerSubmitText').textContent = pbT(planned ? 'charger.schedule' : 'charger.start');
 				if (hours.length) {
 					defaultMaxPrice();
-					if (once || eco()) paintHours();
+					if (ready) {
+						el('pbChargerEnds').hidden = true;
+						paintReady();
+					} else if (once || eco()) paintHours();
 					paintLimit();
 				}
 				if (hours.length) paintRepeat();
-				el('pbChargerSubmit').disabled = once && (!chosenWindow() || repeatProblem() !== '');
-				el('pbChargerHelp').textContent = [pbT(!once ? 'charger.help.now' : (choice.repeat ? 'charger.help.repeat' : 'charger.help.once'))]
-					.concat(eco() ? [pbT('charger.help.eco')] : []).join(' ');
+				el('pbChargerSubmit').disabled = planned && ((once && !chosenWindow()) || repeatProblem() !== '');
+				el('pbChargerHelp').textContent = [pbT(!planned ? 'charger.help.now' : (choice.repeat ? 'charger.help.repeat' : 'charger.help.once'))]
+					.concat(eco() ? [pbT(ready ? 'charger.help.ecoReady' : 'charger.help.eco')] : []).join(' ');
+				paintBattery();
+				if (hours.length) askPreview();
 			}
 
 			function fill(data) {
 				// The dialog starts on Charge now, and on Plan when it opens to change a plan
-				choice.when = data.charger_control === 'scheduled' ? 'once' : 'now';
+				const target = typeof data.charger_target_kwh === 'number' ? data.charger_target_kwh : null;
+				choice.when = 'now';
+				if (data.charger_control === 'scheduled') choice.when = target === null ? 'once' : 'ready';
+				// Changing a plan asks for what the car still needs of it
+				choice.kwh = target === null ? 30 : Math.max(5, Math.ceil((target - (data.charger_charged_kwh || 0)) / 5) * 5);
+				batteryControl = data.battery_control === true;
+				batteryMin = Number(data.battery_min_soc) || 5;
+				choice.batteryTouched = typeof data.charger_battery_limit === 'number';
+				choice.battery = choice.batteryTouched && data.charger_battery_limit < 100 ? 'use' : 'save';
+				choice.limitTouched = choice.battery === 'use';
+				choice.batteryLimit = choice.battery === 'use' ? data.charger_battery_limit : 50;
+				preview = null;
+				previewKey = '';
 				choice.days = new Set(data.repeat_days || []);
 				choice.repeat = choice.days.size > 0;
 				renderWeekdays();
@@ -3526,7 +3686,10 @@
 				});
 				buildHours();
 				renderHours();
-				pickFrom(data);
+				pickFrom(target === null ? data : {});
+				// Ready by the plan's time, or else the next 07:00
+				choice.ready = target === null ? -1 : hourIndex(new Date(data.charger_end_epoch * 1000 - 60000));
+				if (choice.ready < 0) choice.ready = Math.max(0, hours.findIndex((hour, index) => index > 0 && hour.date.getHours() === 6));
 				render();
 			}
 
@@ -3545,6 +3708,7 @@
 					el('pbChargerStatus').textContent = '';
 					modal.classList.add('open');
 					modal.setAttribute('aria-hidden', 'false');
+					form.scrollTop = 0;
 					document.body.classList.add('pb-modal-open');
 					document.body.style.overflow = 'hidden';
 				} catch (error) {
@@ -3582,6 +3746,13 @@
 				mode.append(pbT(`charger.${data.charger_charge_mode}`));
 				if (typeof data.charger_max_price === 'number') mode.append(` · ${pbT('charger.maxShort', { price: pbDecimal(data.charger_max_price.toFixed(2)) })}`);
 				plan.appendChild(mode);
+				if (typeof data.charger_battery_limit === 'number' && data.charger_battery_limit < 100) {
+					const battery = document.createElement('span');
+					battery.className = 'pb-charger-plan-item';
+					battery.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-battery"></use></svg>';
+					battery.append(pbT('charger.batteryLeaves', { limit: data.charger_battery_limit }));
+					plan.appendChild(battery);
+				}
 				const name = data.charger_chip ? chipNames.get(data.charger_chip) : '';
 				if (!name) return;
 				const chip = document.createElement('span');
@@ -3609,7 +3780,23 @@
 				const power = `${pbDecimal((Number(data.charger_power_w || 0) / 1000).toFixed(1))} kW`;
 				let title = pbT(`charger.state.${state}`, { power });
 				let meta = '';
-				if (control === 'scheduled' && data.charger_end_epoch) {
+				if (typeof data.charger_target_kwh === 'number') {
+					// Ready by a time: that time leads until the car charges, and under it what it has had and what comes
+					const end = new Date(data.charger_end_epoch * 1000);
+					const had = pbDecimal(Number(data.charger_charged_kwh || 0).toFixed(1));
+					const target = pbDecimal(String(data.charger_target_kwh));
+					const amount = data.charger_charged_kwh ? pbT('charger.meta.amount', { energy: had, target }) : `${target} kWh`;
+					// The day only when it is not the coming time of that name, as there is little room on a phone
+					const by = end.getTime() - Date.now() <= 24 * 3600000
+						? pbT('charger.meta.readyAt', { time: clockText(end) })
+						: pbT('charger.meta.readyBy', { day: dayText(end).toLowerCase(), time: clockText(end) });
+					if (state === 'ready_wait') title = by;
+					let next = '';
+					if (state === 'charging') next = by;
+					else if (!data.charger_car_connected) next = pbT('charger.meta.noCar');
+					else if (state === 'ready_wait' && data.charger_next_epoch) next = pbT('charger.meta.next', { time: clockText(new Date(data.charger_next_epoch * 1000)) });
+					meta = next ? `${amount} · ${next}` : amount;
+				} else if (control === 'scheduled' && data.charger_end_epoch) {
 					const start = new Date(data.charger_start_epoch * 1000);
 					const end = clockText(new Date(data.charger_end_epoch * 1000));
 					if (state === 'scheduled') {
@@ -3702,7 +3889,14 @@
 					const button = event.target.closest('button');
 					if (!button) return;
 					const group = button.closest('[data-charger-group]');
-					if (group) choice[group.dataset.chargerGroup] = button.dataset.value;
+					if (group) {
+						const name = group.dataset.chargerGroup;
+						// The first answer for another kind of charging is asked for at once
+						if (name === 'when' && choice.when !== button.dataset.value) preview = null;
+						if (name === 'battery') choice.batteryTouched = true;
+						choice[name] = button.dataset.value;
+					}
+					else if (button.id === 'pbChargerAdviceUse') choice.batteryTouched = choice.limitTouched = false;
 					else if (button.dataset.step) step(button.dataset.step, Number(button.dataset.by));
 					else if (button.dataset.weekday) {
 						const day = Number(button.dataset.weekday);
@@ -3720,14 +3914,16 @@
 				el('pbChargerRepeat').addEventListener('change', (event) => {
 					choice.repeat = event.target.checked;
 					// The first time on, the plan repeats on the day its first charging starts
-					if (choice.repeat && !choice.days.size && pick.start !== null) choice.days.add(mondayFirst(hours[pick.start].date));
+					if (choice.repeat && !choice.days.size && pick.start !== null) choice.days.add(mondayFirst(choice.when === 'ready' ? readyEnd() : hours[pick.start].date));
 					render();
 				});
 				const strip = el('pbChargerHours');
 				let dragging = false;
+				let before = null;
 				strip.addEventListener('pointerdown', (event) => {
 					if (!hours.length || choice.when !== 'once') return;
 					dragging = true;
+					before = { pick, anchor };
 					strip.setPointerCapture(event.pointerId);
 					pickHour(stripIndex(event));
 					render();
@@ -3739,13 +3935,23 @@
 					pick = { start: Math.min(anchor, index), end: Math.max(anchor, index) };
 					render();
 				});
-				['pointerup', 'pointercancel'].forEach((name) => strip.addEventListener(name, () => { dragging = false; }));
+				strip.addEventListener('pointerup', () => { dragging = false; });
+				// The touch became a scroll of the dialog: the period stays as it was
+				strip.addEventListener('pointercancel', () => {
+					if (!dragging) return;
+					dragging = false;
+					({ pick, anchor } = before);
+					render();
+				});
 				form.addEventListener('submit', (event) => {
 					event.preventDefault();
 					const once = choice.when === 'once';
-					const payload = { action: once ? 'charger-schedule' : 'charger-start', mode: choice.mode, chip: choice.chip };
+					const ready = choice.when === 'ready';
+					const action = { now: 'charger-start', once: 'charger-schedule', ready: 'charger-ready' }[choice.when];
+					const payload = { action, mode: choice.mode, chip: choice.chip, battery: batteryValue() };
 					if (eco()) payload.max_price = choice.maxPrice;
-					if (once && choice.repeat) payload.repeat = [...choice.days].sort((a, b) => a - b);
+					if (ready) Object.assign(payload, { end: localText(readyEnd()), kwh: choice.kwh });
+					if ((once || ready) && choice.repeat) payload.repeat = [...choice.days].sort((a, b) => a - b);
 					if (once) Object.assign(payload, chosenWindow());
 					command(payload, el('pbChargerSubmit'), (text) => { el('pbChargerStatus').textContent = text; });
 				});

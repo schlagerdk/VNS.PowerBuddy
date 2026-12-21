@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import ipaddress
 import logging
+import math
 import os
 import re
 import shutil
@@ -69,6 +70,7 @@ from powerbuddy.services.pricing import get_price_provider
 from powerbuddy.services.scheduler import PowerBuddyScheduler
 from powerbuddy.services.tariff import tariff_service
 from powerbuddy.services import updater
+from powerbuddy.services.charger_advice import BatteryOutlook, HourOutlook, advise
 from powerbuddy.services.wattpilot import get_wattpilot_status
 from powerbuddy.services.wattpilot_link import WattpilotError, check_login
 from powerbuddy.services.weather import weather_forecast_service
@@ -833,6 +835,7 @@ async def lifespan(_: FastAPI):
     scheduler.start()
     home_network_task = asyncio.create_task(home_network.run()) if settings.dashboard_trust_same_network else None
     charger.controller.price_at = _charger_hour_price
+    charger.controller.prices = _charger_prices
     charger_task = asyncio.create_task(charger.run())
     yield
     charger_task.cancel()
@@ -1401,44 +1404,182 @@ def _persist_env_value(key: str, value: str) -> None:
 _CHARGER_HOST_PATTERN = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za-z0-9])?")
 
 
-async def _charger_hour_price(moment: float) -> float | None:
-    """The price in kr per kWh of the hour a moment is in, as the dashboard shows it; None when it is not known."""
-    hour = datetime.fromtimestamp(moment, timezone.utc).replace(minute=0, second=0, microsecond=0)
-    values: list[float] = []
-    for point in await get_prices(from_timestamp=hour, hours=1):
+async def _charger_prices(moment: float, hours: int) -> dict[float, float]:
+    """The known prices in kr per kWh from the hour a moment is in, by each hour's start, as the dashboard shows them."""
+    first = datetime.fromtimestamp(moment, timezone.utc).replace(minute=0, second=0, microsecond=0)
+    values: dict[float, list[float]] = {}
+    for point in await get_prices(from_timestamp=first, hours=hours):
         ts = point.timestamp if point.timestamp.tzinfo else point.timestamp.replace(tzinfo=ZoneInfo(settings.timezone))
         source = (point.source or "").lower()
-        if ts.astimezone(timezone.utc).replace(minute=0, second=0) != hour or "dummy" in source or source == "missing":
+        hour = ts.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        if hour < first or "dummy" in source or "provisional" in source or source == "missing":
             continue
         ore = point.price_with_fees_ore_per_kwh if settings.show_price_with_fees else point.price_without_fees_ore_per_kwh
-        values.append(float(ore if ore is not None else point.price_ore_per_kwh) / 100.0)
-    return sum(values) / len(values) if values else None
+        price = float(ore if ore is not None else point.price_ore_per_kwh) / 100.0
+        values.setdefault(hour.timestamp(), []).append(price)
+    return {hour: sum(prices) / len(prices) for hour, prices in values.items()}
+
+
+async def _charger_hour_price(moment: float) -> float | None:
+    """The price of the hour a moment is in; None when it is not known."""
+    return (await _charger_prices(moment, 1)).get(moment - moment % 3600)
+
+
+async def _charger_outlook(now: float, prices: dict[float, float]) -> tuple[list[HourOutlook], dict[float, float]]:
+    """What the house and the battery plan look like in the hours to the end of tomorrow, and the battery's level after each."""
+    zone = ZoneInfo(settings.timezone)
+    today = datetime.fromtimestamp(now, zone).date()
+    hours: list[HourOutlook] = []
+    levels: dict[float, float] = {}
+
+    def epoch(moment: datetime) -> float:
+        return (moment if moment.tzinfo else moment.replace(tzinfo=zone)).timestamp()
+
+    for day in (today, today + timedelta(days=1)):
+        inputs = scheduler.planner.capture_simulation_inputs(day)
+        sun = await weather_forecast_service.get_hourly_pv_factor_24h(day)
+        weight = sum(inputs.hourly_consumption_profile) or 1.0
+        filling = {
+            hour
+            for action in scheduler._dedupe_effective_actions(PlanRepository.get_plan(day.isoformat()))
+            if action.action == "charge"
+            for hour in range(int(epoch(action.start_time) // 3600), math.ceil(epoch(action.end_time) / 3600))
+        }
+        levels.update({epoch(p.timestamp): p.projected_soc for p in SimulationRepository.get_points(day.isoformat())})
+        hour = datetime.combine(day, datetime.min.time(), zone).timestamp()
+        end = datetime.combine(day + timedelta(days=1), datetime.min.time(), zone).timestamp()
+        while hour < end:
+            if hour + 3600 > now:
+                clock = datetime.fromtimestamp(hour, zone).hour
+                used = inputs.expected_daily_consumption_kwh * inputs.hourly_consumption_profile[clock] / weight
+                given = inputs.hourly_pv_profile_kwh[clock] * (sun[clock] if sun and len(sun) == 24 else 1.0)
+                hours.append(HourOutlook(hour, charger.likely_price(hour, prices), used - given, int(hour // 3600) in filling))
+            hour += 3600
+    return hours, levels
+
+
+async def _charger_battery_advice(now: float, charging: set[float], prices: dict[float, float]) -> dict[str, Any]:
+    hours, levels = await _charger_outlook(now, prices)
+    soc = None
+    if charging:
+        first = min(charging)
+        # Later than now, the level is the plan's own forecast for the hour before
+        known = max((hour for hour in levels if hour < first), default=None)
+        if known is not None:
+            # From where that forecast ends, the house is expected to live on the battery
+            used = sum(max(0.0, hour.net_kwh) for hour in hours if known < hour.epoch < first)
+            used /= scheduler.planner.discharge_efficiency * float(settings.battery_capacity_kwh)
+            soc = max(float(settings.battery_min_soc), levels[known] - used * 100.0)
+        if first <= now:
+            try:
+                soc = (await get_inverter_client().get_realtime()).battery_soc
+            except Exception as exc:
+                logger.warning("Charger advice: the battery's level is not known (%s)", exc)
+                soc = None
+    advice = advise(hours, charging, BatteryOutlook(
+        soc=soc,
+        capacity_kwh=float(settings.battery_capacity_kwh),
+        min_soc=float(settings.battery_min_soc),
+        charge_efficiency=scheduler.planner.charge_efficiency,
+        discharge_efficiency=scheduler.planner.discharge_efficiency,
+        wear=scheduler.planner.degradation_cost_ore_per_kwh / 100.0,
+    ))
+    return {**advice, "estimated": any(hour not in prices for hour in charging)}
+
+
+async def _charger_preview(payload: dict[str, Any]) -> dict[str, Any]:
+    """What a charging would do before it is started: its hours when it is to be ready by a time, and the battery advice."""
+    now = time.time()
+    this_hour = now - now % 3600
+    today = datetime.now(ZoneInfo(settings.timezone)).date()
+    horizon = datetime.combine(today + timedelta(days=2), datetime.min.time(), ZoneInfo(settings.timezone)).timestamp()
+    prices = await charger.controller.known_prices(now, horizon)
+    _, _, max_price = charger.parse_command(payload)
+    kind = payload.get("kind")
+    result: dict[str, Any] = {}
+    if kind == "ready":
+        end, target = charger.parse_time(payload.get("end")).timestamp(), charger.parse_target(payload)
+        if not now < end <= horizon:
+            raise ValueError("invalid_window")
+        chosen = charger.choose_hours(now, end, target, settings.wattpilot_charge_kw, prices)
+        charging = set(chosen.shares)
+        priced = [
+            (price, share) for hour, share in chosen.shares.items()
+            if (price := charger.likely_price(hour, prices)) is not None
+        ]
+        average = sum(p * share for p, share in priced) / sum(share for _, share in priced) if priced else None
+        energy = min(target, chosen.reachable_kwh)
+        result = {
+            "hours": sorted(charging),
+            "extra_hours": [
+                hour for hour, price in prices.items()
+                if max_price is not None and price <= max_price and this_hour <= hour < end and hour not in charging
+            ],
+            "energy_kwh": round(energy, 1),
+            "enough": chosen.reachable_kwh >= target,
+            "estimated": chosen.estimated,
+            "average_price": average,
+        }
+    else:
+        if kind == "window":
+            start = max(this_hour, charger.parse_time(payload.get("start")).timestamp())
+            end = min(horizon, charger.parse_time(payload.get("end")).timestamp())
+        else:
+            # Charging now has no end: a few hours of it tell what the battery is worth meanwhile
+            start, end = this_hour, this_hour + 4 * 3600
+        charging = {
+            hour for hour in (start - start % 3600 + 3600 * i for i in range(int(max(0, end - start) // 3600) + 1))
+            if hour < end and (max_price is None or prices.get(hour, 0.0) <= max_price)
+        }
+    result["battery"] = await _charger_battery_advice(now, charging, prices)
+    return result
+
+
+def _charger_details() -> dict[str, Any]:
+    return {
+        **charger.details(),
+        # The battery can only be kept out of the charging, or used for it, while PowerBuddy controls the inverter
+        "battery_control": scheduler.is_execution_enabled() and settings.battery_capacity_kwh > 0,
+        "battery_min_soc": int(settings.battery_min_soc),
+    }
 
 
 async def _dashboard_charger_action(action: str, payload: dict[str, Any]) -> dict[str, Any]:
     if action == "charger-setup":
         await _save_charger_setup(payload)
-        return charger.details()
+        return _charger_details()
     if action == "charger-status":
-        return charger.details()
+        return _charger_details()
     try:
+        if action == "charger-preview":
+            return await _charger_preview(payload)
         if action == "charger-stop":
             await charger.controller.stop()
         elif action == "charger-release":
             await charger.controller.release()
         elif action == "charger-start":
-            await charger.controller.start(*charger.parse_command(payload))
+            await charger.controller.start(*charger.parse_command(payload), charger.parse_battery(payload))
+        elif action == "charger-ready":
+            await charger.controller.ready_by(
+                charger.parse_time(payload.get("end")), charger.parse_target(payload),
+                *charger.parse_command(payload), charger.parse_repeat(payload), charger.parse_battery(payload),
+            )
         elif action == "charger-schedule":
             start, end = charger.parse_time(payload.get("start")), charger.parse_time(payload.get("end"))
-            await charger.controller.schedule(start, end, *charger.parse_command(payload), charger.parse_repeat(payload))
+            await charger.controller.schedule(
+                start, end, *charger.parse_command(payload), charger.parse_repeat(payload), charger.parse_battery(payload),
+            )
         else:
             raise ValueError("invalid_action")
     except ValueError as exc:
-        known = {"invalid_action", "invalid_mode", "invalid_chip", "invalid_window", "invalid_price", "invalid_repeat"}
+        known = {
+            "invalid_action", "invalid_mode", "invalid_chip", "invalid_window", "invalid_price", "invalid_repeat",
+            "invalid_battery", "invalid_target",
+        }
         raise HTTPException(status_code=400, detail=str(exc) if str(exc) in known else "invalid_window") from exc
     except WattpilotError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return charger.details()
+    return _charger_details()
 
 
 async def _save_charger_setup(payload: dict[str, Any]) -> None:

@@ -40,6 +40,13 @@ class ChargerControl(Base):
     max_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     # A plan that repeats: the weekdays its window starts on, one bit each from Monday (1) to Sunday (64)
     repeat_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A plan to be ready by its end: the energy it gives at least, what the car has had of it, and the charger's own
+    # counter (Wh since the car was plugged in) when that was last read
+    target_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    charged_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    counter_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The home battery's level, in percent, it may help the car down to; 100 keeps it out, None follows the battery plan
+    battery_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     previous_charge_mode: Mapped[int | None] = mapped_column(Integer, nullable=True)
     seen_car: Mapped[bool] = mapped_column(Boolean, default=False)
     expired: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -11,7 +11,7 @@
 	<link rel="icon" type="image/png" sizes="16x16" href="/powerbuddy/static/favicon-16x16.png">
 	<link rel="icon" type="image/x-icon" href="/powerbuddy/static/favicon.ico">
 
-	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261221i" />
+	<link rel="stylesheet" href="/powerbuddy/static/css/powerbuddy.css?v=20261221l" />
 </head>
 <body class="">
 	<svg xmlns="http://www.w3.org/2000/svg" class="pb-icon-sprite" aria-hidden="true" focusable="false">
@@ -78,6 +78,15 @@
 		</symbol>
 		<symbol id="pb-i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 			<path d="M13 3L5.5 13.5H11L10 21l8-10.5h-5.5z"/>
+		</symbol>
+		<symbol id="pb-i-battery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21.5 10.7v2.6M7 10.7v2.6M10.7 10.7v2.6"/>
+		</symbol>
+		<symbol id="pb-i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M5 12.5l4.5 4.5L19 7.5"/>
+		</symbol>
+		<symbol id="pb-i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M12 3.5l7 2.5v5.5c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6z"/>
 		</symbol>
 		<symbol id="pb-i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 			<rect x="6" y="6" width="12" height="12" rx="2"/>
@@ -650,6 +659,7 @@
 				<div class="pb-action-durations" role="group" aria-label="{{t:charger.when}}" data-charger-group="when">
 					<button type="button" class="pb-action-duration" data-value="now">{{t:charger.now}}</button>
 					<button type="button" class="pb-action-duration" data-value="once">{{t:charger.once}}</button>
+					<button type="button" class="pb-action-duration" data-value="ready">{{t:charger.ready}}</button>
 				</div>
 				<div id="pbChargerWindow" class="pb-charger-window">
 					<div id="pbChargerEnds" class="pb-charger-ends">
@@ -670,7 +680,25 @@
 						</div>
 						</div>
 					</div>
-					<div class="pb-action-duration-label">{{t:charger.period}}</div>
+					<div id="pbChargerReady" class="pb-charger-ends" hidden>
+						<div class="pb-charger-end-field">
+							<span class="pb-charger-end-label">{{t:charger.readyBy}}</span>
+							<div class="pb-charger-stepper">
+								<button type="button" class="pb-charger-step" data-step="ready" data-by="-1" aria-label="{{t:charger.earlier}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-left"></use></svg></button>
+								<output id="pbChargerReadyText"></output>
+								<button type="button" class="pb-charger-step" data-step="ready" data-by="1" aria-label="{{t:charger.later}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-chevron-right"></use></svg></button>
+							</div>
+						</div>
+						<div class="pb-charger-end-field">
+							<span class="pb-charger-end-label">{{t:charger.atLeast}}</span>
+							<div class="pb-charger-stepper">
+								<button type="button" class="pb-charger-step" data-step="kwh" data-by="-1" aria-label="{{t:charger.less}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-minus"></use></svg></button>
+								<output id="pbChargerKwhText"></output>
+								<button type="button" class="pb-charger-step" data-step="kwh" data-by="1" aria-label="{{t:charger.more}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-plus"></use></svg></button>
+							</div>
+						</div>
+					</div>
+					<div id="pbChargerPeriodLabel" class="pb-action-duration-label">{{t:charger.period}}</div>
 					<div class="pb-charger-chart" title="{{t:charger.pickHint}}">
 						<div id="pbChargerDays" class="pb-charger-days" aria-hidden="true"></div>
 						<div class="pb-charger-strip-wrap">
@@ -684,6 +712,7 @@
 						<div id="pbChargerFactEnergy" class="pb-charger-fact"><span>{{t:charger.facts.energy}}</span><strong></strong><small></small></div>
 						<div id="pbChargerFactCost" class="pb-charger-fact"><span>{{t:charger.facts.cost}}</span><strong></strong><small></small></div>
 					</div>
+					<div id="pbChargerReadyNote" class="pb-charger-repeat-note" hidden></div>
 					<div id="pbChargerRepeatBox" class="pb-charger-repeat">
 						<label class="pb-settings-toggle" for="pbChargerRepeat">
 							<span><strong>{{t:charger.repeat}}</strong><small id="pbChargerRepeatText"></small></span>
@@ -709,6 +738,25 @@
 							<button type="button" class="pb-charger-step" data-step="price" data-by="1" aria-label="{{t:charger.higher}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-plus"></use></svg></button>
 						</div>
 						<span id="pbChargerLimitNote" class="pb-charger-limit-note"></span>
+					</div>
+				</div>
+				<div id="pbChargerBattery" class="pb-charger-battery" hidden>
+					<div class="pb-action-duration-label">{{t:charger.battery}}</div>
+					<div class="pb-action-durations" role="group" aria-label="{{t:charger.battery}}" data-charger-group="battery">
+						<button type="button" class="pb-action-duration" data-value="save"><svg class="pb-charger-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-shield"></use></svg><span>{{t:charger.batterySave}}</span></button>
+						<button type="button" class="pb-action-duration" data-value="use"><svg class="pb-charger-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-battery"></use></svg><span>{{t:charger.batteryUse}}</span></button>
+					</div>
+					<div id="pbChargerBatteryLimit" class="pb-charger-limit-row" hidden>
+						<div class="pb-charger-stepper">
+							<button type="button" class="pb-charger-step" data-step="battery" data-by="-1" aria-label="{{t:charger.lower}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-minus"></use></svg></button>
+							<output id="pbChargerBatteryText"></output>
+							<button type="button" class="pb-charger-step" data-step="battery" data-by="1" aria-label="{{t:charger.higher}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-plus"></use></svg></button>
+						</div>
+						<span id="pbChargerBatteryNote" class="pb-charger-limit-note"></span>
+					</div>
+					<div id="pbChargerAdvice" class="pb-charger-advice" aria-live="polite" hidden>
+						<div><strong id="pbChargerAdviceTitle"></strong><span id="pbChargerAdviceText"></span></div>
+						<button id="pbChargerAdviceUse" type="button" class="pb-charger-btn is-start"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-check"></use></svg><span>{{t:charger.adviceUse}}</span></button>
 					</div>
 				</div>
 				<div>
@@ -868,6 +916,6 @@
 			</div>
 		</div>
 	</div>
-	<script src="/powerbuddy/static/scripts/powerbuddy.js?v=20261221j"></script>
+	<script src="/powerbuddy/static/scripts/powerbuddy.js?v=20261221n"></script>
 </body>
 </html>

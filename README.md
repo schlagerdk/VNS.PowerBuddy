@@ -82,6 +82,7 @@ If you run a different hardware combination, validate in a test environment befo
 - `src/powerbuddy/services/scheduler.py`: Background jobs (price refresh, snapshots, execution).
 - `src/powerbuddy/dashboard_ui.py`: Dashboard HTML rendering and icon/asset injection.
 - `src/powerbuddy/services/charger.py`: When the EV may charge, and what the charger card shows.
+- `src/powerbuddy/services/charger_advice.py`: Whether the home battery should help to charge the EV, and how far down.
 - `src/powerbuddy/services/wattpilot_link.py`: Local WebSocket connection to a Fronius Wattpilot.
 - `src/powerbuddy/services/wattpilot.py`: Charger status for the dashboard.
 
@@ -259,6 +260,8 @@ Fronius Wattpilot integration (optional):
 - `POWERBUDDY_WATTPILOT_HOST`: the charger's local address. The charger then has its own card on the dashboard.
 - `POWERBUDDY_WATTPILOT_PASSWORD`: the password of the Solar.wattpilot app. Both are easiest to set in the dashboard's settings.
 - One-time charging: outside the chosen period the car may not charge. When the period ends the car stays blocked until you allow it again or unplug it; then the charger follows its own rules.
+- Ready by a time: the car gets at least the chosen energy before then, in the cheapest hours. `POWERBUDDY_WATTPILOT_CHARGE_KW` is the power the hours are chosen from, until the car's own power is measured.
+- Home battery: for each charging, save it or use it for the car down to a chosen level, with a recommendation. It needs PowerBuddy to control the inverter, and holds for the whole house while the car charges.
 - PowerBuddy must be running to start and stop the charging. After a restart it carries on where it was.
 
 Status only, without a host:

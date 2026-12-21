@@ -2200,7 +2200,10 @@
 		}
 
 		.pb-action-modal-card {
+			display: flex;
+			flex-direction: column;
 			width: min(440px, 100%);
+			max-height: 100%;
 			background: #0f172a;
 			border: 1px solid rgba(148, 163, 184, 0.38);
 			border-radius: 16px;
@@ -2210,6 +2213,7 @@
 
 		.pb-action-modal-head {
 			display: flex;
+			flex-shrink: 0;
 			align-items: center;
 			justify-content: space-between;
 			padding: 14px 16px;
@@ -2232,9 +2236,15 @@
 			padding: 2px;
 		}
 
+		/* Scrolls when the dialog is taller than the screen, under a title that stays */
 		.pb-action-modal-body {
+			min-height: 0;
 			padding: 16px;
 			position: relative;
+			overflow-x: hidden;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			touch-action: pan-y;
 		}
 
 		.pb-action-busy {
@@ -4631,12 +4641,17 @@
 			display: none;
 		}
 
+		/* The hours a plan to be ready by a time takes more in, when they are cheap */
+		.pb-charger-bar.is-extra i {
+			opacity: 0.7;
+		}
+
 		.pb-charger-strip.is-fixed {
 			cursor: default;
 		}
 
 		/* Charging now has no period to mark: only the hours over the max price stand out */
-		.pb-charger-strip.is-fixed .pb-charger-bar.is-in {
+		.pb-charger-strip.is-fixed:not(.is-ready) .pb-charger-bar.is-in {
 			background: transparent;
 		}
 
@@ -4843,6 +4858,47 @@
 
 		.pb-charger-limit-note.is-over {
 			color: #fbbf24;
+		}
+
+		/* Whether the home battery helps, how far down, and what PowerBuddy advises */
+		.pb-charger-battery {
+			display: grid;
+			gap: 8px;
+		}
+
+		.pb-charger-battery[hidden],
+		.pb-charger-advice[hidden],
+		.pb-charger-limit-row[hidden] {
+			display: none;
+		}
+
+		.pb-charger-form .pb-charger-battery .pb-action-duration-label {
+			margin-bottom: -2px;
+		}
+
+		.pb-charger-battery .pb-charger-stepper {
+			border-color: rgba(74, 222, 128, 0.4);
+		}
+
+		.pb-charger-advice {
+			display: grid;
+			gap: 10px;
+			padding: 10px 12px;
+			border: 1px solid rgba(96, 165, 250, 0.3);
+			border-radius: 10px;
+			background: rgba(59, 130, 246, 0.1);
+			color: #bfdbfe;
+			font-size: 12px;
+			line-height: 17px;
+		}
+
+		.pb-charger-advice strong {
+			display: block;
+			color: #eff6ff;
+		}
+
+		.pb-charger-form [data-charger-group="when"] {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 
 		.pb-charger-form .pb-action-duration {

@@ -119,6 +119,24 @@ function dashboard() {
 	return { logs, settings, login, logClose, settingsClose, logMenu, settingsMenu, menuButton, menuPanel, page, document, window };
 }
 
+const css = fs.readFileSync(
+	path.join(__dirname, '../src/powerbuddy/static/css/powerbuddy.css'), 'utf8'
+);
+
+test('an action dialog taller than the screen scrolls inside its card', () => {
+	const rule = (name) => css.match(new RegExp(`\\n\\t\\t\\.${name} \\{([^}]*)\\}`))[1];
+	assert.match(rule('pb-action-modal-card'), /max-height: 100%/);
+	assert.match(rule('pb-action-modal-card'), /flex-direction: column/);
+	assert.match(rule('pb-action-modal-body'), /overflow-y: auto/);
+	assert.match(rule('pb-action-modal-body'), /min-height: 0/);
+});
+
+test('a touch inside an open action dialog does not pull to refresh', () => {
+	const from = source.indexOf('function isInteractionInsideModal(');
+	const inside = source.slice(from, source.indexOf('function setIndicatorState(', from));
+	assert.match(inside, /closest\('[^']*\.pb-action-modal\.open/);
+});
+
 async function openMenu(ui) {
 	await new Promise((resolve) => setImmediate(resolve));
 	ui.menuButton.click();
