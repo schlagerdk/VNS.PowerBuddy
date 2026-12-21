@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.33 (unreleased)
+## 1.0.33 (2026-12-21)
 
 ### Added
 - Statistics, in the menu: what the electricity came to per month and per day, bought and sold energy, the price paid
