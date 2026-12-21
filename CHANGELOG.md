@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.32 (unreleased)
+## 1.0.32 (2026-12-21)
 
 ### Added
 - The car can be ready by a time: choose when, and how many kWh it gets at least, and PowerBuddy charges in the
