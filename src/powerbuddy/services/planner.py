@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from powerbuddy.config import settings
 from powerbuddy.models import PlanAction, PricePoint, SimulationPoint
 from powerbuddy.repositories import PowerRepository
+from powerbuddy.services.tariff import export_price_ore
 
 
 WINTER_CHEAP_CHARGE_REASON = "winter cheap-hour charging floor"
@@ -163,7 +164,7 @@ class DayPlanner:
         if grid_kwh >= 0:
             vat_factor = float(settings.tariff_vat_factor) if settings.objective_include_vat else 1.0
             return grid_kwh * (price_ore_per_kwh + tariff_ore) * vat_factor
-        return grid_kwh * float(settings.feed_in_tariff_ore)
+        return grid_kwh * export_price_ore(price_ore_per_kwh)
 
     def _next_soc(self, soc: int, delta_battery_kwh: float) -> int:
         next_soc = int(round(soc + (delta_battery_kwh / self.capacity_kwh) * 100.0))
@@ -286,6 +287,9 @@ class DayPlanner:
         duration = max(0.0, min(1.0, float(duration_hours)))
         consumption_kwh = float(hourly_net_consumption_kwh) * duration
         soc_before = soc
+        if action == "hold" and consumption_kwh < 0:
+            # The inverter only stops the battery from discharging: a solar surplus still charges it
+            action = "auto"
 
         if duration > 0.0 and action == "charge":
             if charge_power_w is not None:

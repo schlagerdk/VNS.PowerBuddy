@@ -187,3 +187,22 @@ def test_marginal_hold_in_an_expensive_hour_is_not_worth_the_forecast_risk(plann
     data = PlannerInput(DAY, _points(kr, start_hour=15), start_soc=45.0, simulation_inputs=_inputs(20.0))
 
     assert all(action.action == "auto" for action in planner.plan(data))
+
+
+def test_sold_energy_is_worth_spot_less_the_fee_when_it_is_set(monkeypatch):
+    monkeypatch.setattr(settings, "feed_in_tariff_ore", 25.0)
+    monkeypatch.setattr(settings, "feed_in_spot_fee_ore", None)
+    assert DayPlanner._cost_ore(-2.0, 80.0, 50.0) == -50.0
+    monkeypatch.setattr(settings, "feed_in_spot_fee_ore", 6.0)
+    assert DayPlanner._cost_ore(-2.0, 80.0, 50.0) == -148.0
+
+
+def test_a_hold_does_not_sell_the_sun_the_inverter_stores(planner, monkeypatch):
+    assert planner.step("hold", 50.0, -2.0, 1.0) == planner.step("auto", 50.0, -2.0, 1.0)
+    assert planner.step("hold", 50.0, 2.0, 1.0) == (50.0, 2.0)
+    # Dear hours with sun first: no hold is planned to sell it, since the battery would take it anyway
+    monkeypatch.setattr(settings, "feed_in_spot_fee_ore", 6.0)
+    pv = [0.0] * 9 + [4.0] * 7 + [0.0] * 8
+    prices = [1.0] * 9 + [4.0] * 3 + [0.5] * 12
+    data = PlannerInput(date(2026, 7, 1), _points(prices), start_soc=30.0, simulation_inputs=_inputs(12.0, pv))
+    assert not [a for a in planner.plan(data) if a.action == "hold" and 9 <= a.start_time.hour < 16]

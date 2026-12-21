@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from powerbuddy.config import settings
 from powerbuddy.database import SessionLocal
 from powerbuddy.models import PowerSnapshot, PricePoint, StatsHour
-from powerbuddy.services.tariff import NetworkTariffPeriod, tariff_service
+from powerbuddy.services.tariff import NetworkTariffPeriod, export_price_ore, tariff_service
 
 # Snapshots come every 5 minutes. After a longer pause the last reading does not say what happened since.
 _MAX_SAMPLE_GAP = timedelta(minutes=10)
@@ -169,7 +169,7 @@ def _store_prices(periods: list[NetworkTariffPeriod]) -> None:
 			if local not in spot or tariff is None:
 				continue
 			row.import_price_ore = (spot[local] + tariff[local.hour]) * float(settings.tariff_vat_factor)
-			row.export_price_ore = float(settings.feed_in_tariff_ore)
+			row.export_price_ore = export_price_ore(spot[local])
 		session.commit()
 
 
@@ -198,9 +198,13 @@ def _summary(key: str, rows: list[StatsHour]) -> dict[str, object]:
 		"export_kwh": round(sum(row.export_kwh for row in rows), 2),
 		"load_kwh": round(sum(row.load_kwh for row in rows), 2),
 		"pv_kwh": round(sum(row.pv_kwh for row in rows), 2),
-		"paid_kr": round(paid, 2),
 		"earned_kr": round(earned, 2),
-		"bill_kr": round(paid - earned, 2),
+		# What the supplier bills. What is sold is paid out on its own
+		"bill_kr": round(paid, 2),
+		"net_kr": round(paid - earned, 2),
+		# Against a house with neither panels nor battery
+		"without_kr": round(without_solar, 2),
+		"saved_kr": round(without_solar - (paid - earned), 2),
 		"battery_saved_kr": round(without_battery - (paid - earned), 2),
 		"solar_saved_kr": round(without_solar - without_battery, 2),
 		"paid_price_kr": round(paid / bought, 4) if bought > 0.05 else None,

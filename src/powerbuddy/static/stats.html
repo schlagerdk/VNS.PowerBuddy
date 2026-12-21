@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 	<meta name="robots" content="noindex" />
 	<title>{{t:stats.title}} - PowerBuddy</title>
 	<link rel="apple-touch-icon" sizes="180x180" href="/powerbuddy/static/apple-touch-icon.png">
@@ -17,7 +17,7 @@
 		<symbol id="i-grid" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0V7Z"/><path d="M12 17v5"/></symbol>
 		<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 20V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/></symbol>
 		<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
-		<symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21.5 10.7v2.6M7 10.7v2.6M10.7 10.7v2.6"/></symbol>
+		<symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.1 10.4A6 6 0 1 1 10.3 18"/><path d="M7 6h1v4M16.7 13.9l.7.7-2.8 2.8"/></symbol>
 	</svg>
 	<main class="page">
 		<header class="header">
@@ -49,15 +49,15 @@
 					<div id="sold" class="value"></div>
 					<div id="soldMeta" class="meta"></div>
 				</div>
-				<div class="stat battery">
-					<div class="label"><svg aria-hidden="true"><use href="#i-battery"></use></svg>{{t:stats.batterySaved}}</div>
-					<div id="battery" class="value"></div>
-					<div class="meta">{{t:stats.batteryMeta}}</div>
-				</div>
 				<div class="stat solar">
-					<div class="label"><svg aria-hidden="true"><use href="#i-sun"></use></svg>{{t:stats.solarSaved}}</div>
+					<div class="label"><svg aria-hidden="true"><use href="#i-sun"></use></svg>{{t:stats.solar}}</div>
 					<div id="solar" class="value"></div>
-					<div id="solarMeta" class="meta"></div>
+					<div class="meta">{{t:stats.solarMeta}}</div>
+				</div>
+				<div class="stat saved">
+					<div class="label"><svg aria-hidden="true"><use href="#i-coins"></use></svg>{{t:stats.saved}}</div>
+					<div id="saved" class="value"></div>
+					<div id="savedMeta" class="meta"></div>
 				</div>
 			</section>
 

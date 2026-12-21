@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 import httpx
@@ -39,6 +40,7 @@ def database(monkeypatch, tmp_path):
 		("tariff_elafgift_ore", 1.0),
 		("price_supplier_markup_ore", 9.0),
 		("feed_in_tariff_ore", 25.0),
+		("feed_in_spot_fee_ore", None),
 	):
 		monkeypatch.setattr(settings, name, value)
 
@@ -111,10 +113,19 @@ def test_bill_and_savings(database):
 	day = report["days"][0]
 	assert (report["month"], day["key"]) == ("2026-07", "2026-07-01")
 	# (110 + 30 + 20) * 1.25 = 200 øre and (30 + 30 + 20) * 1.25 = 100 øre
-	assert (day["paid_kr"], day["earned_kr"], day["bill_kr"]) == (2.0, 0.5, 1.5)
+	assert (day["bill_kr"], day["earned_kr"], day["net_kr"]) == (2.0, 0.5, 1.5)
 	assert day["battery_saved_kr"] == pytest.approx(3 * 2.0 - 0.5 - 1.5)
 	assert day["solar_saved_kr"] == pytest.approx((4 * 2.0 + 1.0) - (3 * 2.0 - 0.5))
+	# 5 kWh used, had there been neither panels nor battery
+	assert (day["without_kr"], day["saved_kr"]) == (4 * 2.0 + 1.0, 9.0 - 1.5)
 	assert (day["paid_price_kr"], day["average_price_kr"]) == (2.0, 1.5)
+
+
+def test_sold_energy_is_paid_at_spot_less_the_fee(database, monkeypatch):
+	monkeypatch.setattr(settings, "feed_in_spot_fee_ore", 6.0)
+	samples = _every_five_minutes(NOON, 1, grid_w=-2000.0, load_w=1000.0, pv_w=3000.0)
+	_store(database, samples, {datetime(2026, 7, 1, 14): 86.0})
+	assert asyncio.run(stats.month_report())["days"][0]["earned_kr"] == 1.6
 
 
 def test_an_hour_keeps_its_price_and_takes_the_tariff_of_its_day(database, monkeypatch):
@@ -242,6 +253,13 @@ def test_the_numbers_need_a_login_and_the_page_does_not(database, monkeypatch):
 	assert "{{" not in page.text and "window.PB_I18N" in page.text
 	monkeypatch.setattr(main, "_dashboard_is_authorized", lambda request: True)
 	assert http.get("/powerbuddy/stats/data").json()["months"] == []
+
+
+def test_the_pages_cannot_be_zoomed_on_a_phone():
+	static = Path(main.__file__).parent / "static"
+	for name in ("powerbuddy", "stats"):
+		assert "user-scalable=no" in (static / f"{name}.html").read_text(encoding="utf-8")
+		assert "touch-action: pan-x pan-y;" in (static / "css" / f"{name}.css").read_text(encoding="utf-8")
 
 
 def test_embed_mode_keeps_the_whole_dashboard():

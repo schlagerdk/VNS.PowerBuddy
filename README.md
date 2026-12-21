@@ -50,7 +50,7 @@ Core capabilities:
 - Supports manual plan overrides through the API.
 - Keeps existing day plans stable unless changed manually.
 - Includes a native FastAPI dashboard (`/dashboard`) for live overview, plan edits, and execution control.
-- Statistics page: the bill per month and day, bought and sold energy, and what the battery and the solar panels saved.
+- Statistics page: the bill per month and day, bought and sold energy, and what solar panels and battery saved together.
 - Optional Fronius Wattpilot control: live status, charge now, or allow charging once in a chosen period, with the charging mode and ID chip.
 - Winter rule: the four cheapest hours always charge, plus extra cheap hours in the overnight window.
 - Half-hour planning: each hour can hold one action or two different actions (first/second half), shown with split icons in the chart.

@@ -14,6 +14,8 @@
 }
 
 html {
+	/* No zoom on a phone: iOS does not follow user-scalable=no */
+	touch-action: pan-x pan-y;
 	background: #0f172a;
 }
 
@@ -199,8 +201,8 @@ svg {
 
 .bought { --accent: #60a5fa; }
 .sold { --accent: #4ade80; }
-.battery { --accent: #a78bfa; }
 .solar { --accent: #ffc107; }
+.saved { --accent: #2dd4bf; }
 
 .bill-value {
 	font-size: 44px;
@@ -217,6 +219,12 @@ svg {
 	font-weight: 750;
 	letter-spacing: -0.01em;
 	white-space: nowrap;
+}
+
+/* Sold energy is always green and the sun always yellow */
+.sold .value,
+.solar .value {
+	color: var(--accent);
 }
 
 /* Good, middling or bad, wherever a number can be one of them */

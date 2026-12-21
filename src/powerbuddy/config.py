@@ -211,6 +211,8 @@ class Settings(BaseSettings):
         alias="POWERBUDDY_SEASONAL_ANCHOR_MAX_DEVIATION_RATIO",
     )
     feed_in_tariff_ore: float = Field(default=25.0, alias="POWERBUDDY_FEED_IN_TARIFF_ORE")
+    # Set when sold energy is paid at spot price less this fee. It then replaces the fixed price.
+    feed_in_spot_fee_ore: float | None = Field(default=None, alias="POWERBUDDY_FEED_IN_SPOT_FEE_ORE")
 
     # Robust scenario planning (multipliers on expected hourly consumption)
     scenario_low_factor: float = Field(default=0.85, alias="POWERBUDDY_SCENARIO_LOW_FACTOR")

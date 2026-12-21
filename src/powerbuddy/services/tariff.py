@@ -44,6 +44,13 @@ _PERIODS_RETRY_SECONDS = 60.0
 _DATAHUB_URL = "https://api.energidataservice.dk/dataset/DatahubPricelist"
 
 
+def export_price_ore(spot_ore: float) -> float:
+    """What a sold kWh is paid: the spot price less the supplier's fee when that is set, else the fixed price."""
+    if settings.feed_in_spot_fee_ore is None:
+        return float(settings.feed_in_tariff_ore)
+    return spot_ore - float(settings.feed_in_spot_fee_ore)
+
+
 @dataclass(slots=True)
 class NetworkTariffPeriod:
     """The hourly network tariff (øre/kWh, excl. VAT) from one day until another (not included)."""

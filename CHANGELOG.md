@@ -2,6 +2,24 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.34 (unreleased)
+
+### Added
+- `POWERBUDDY_FEED_IN_SPOT_FEE_ORE` counts sold energy at the spot price less a fee, as many suppliers pay it, instead
+  of the fixed `POWERBUDDY_FEED_IN_TARIFF_ORE`, in the planning and in the statistics (there for hours from then on).
+  Without it the fixed price is used as before.
+
+### Changed
+- Statistics: the bill is what was bought, as on the supplier's bill. What was sold is paid out separately and no longer
+  subtracted; the amount after sales is shown below it.
+- Statistics: what was saved is one figure for the whole installation, against a house with neither solar panels nor
+  battery, and shows what the bill would have been. The solar panels show what they produced.
+- Statistics: money paid is never green, only amber or red. A month's bill is red from 1,000 kr. Sold energy is always
+  green and the sun always yellow.
+- The planning reckons with what the inverter does in an hour on hold: the battery does not discharge, but solar surplus
+  still charges it. Before, the surplus was counted as sold.
+- On a phone the dashboard and the statistics cannot be zoomed, neither with two fingers nor with a double tap.
+
 ## 1.0.33 (2026-12-21)
 
 ### Added

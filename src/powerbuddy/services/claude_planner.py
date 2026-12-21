@@ -18,6 +18,7 @@ from powerbuddy.models import PlanAction, PricePoint, SimulationPoint
 from powerbuddy.repositories import KPIRepository
 from powerbuddy.services.planner import DayPlanner, PlannerInput
 from powerbuddy.services.planning_sanity import apply_planning_sanity
+from powerbuddy.services.tariff import export_price_ore
 
 logger = logging.getLogger(__name__)
 
@@ -123,10 +124,10 @@ total electricity cost. Actions per slot:
 - auto: normal self-consumption; solar surplus charges the battery and the battery
   covers household load (net consumption) down to min SOC.
 - charge: force grid charging at max_charge_kw (plus the hour's load from the grid).
-- hold: keep the battery idle; household load is bought from the grid, solar surplus
-  is exported or still stored.
+- hold: the battery does not discharge; household load is bought from the grid, and solar
+  surplus still charges the battery.
 Import cost per kWh = (spot + tariff) * vat_factor; exported energy earns
-feed_in_ore_per_kwh. Every kWh moved through the battery costs
+the slot's feed_in_ore_per_kwh. Every kWh moved through the battery costs
 degradation_ore_per_kwh, and charging/discharging lose energy (efficiencies).
 
 The payload contains per-slot spot price, grid tariff, expected household consumption
@@ -306,6 +307,7 @@ def _planning_payload(
         slot["tariff_ore_per_kwh"] = _rounded(
             data.tariff_ore_per_hour[hour] if data.tariff_ore_per_hour and len(data.tariff_ore_per_hour) == 24 else 0.0, 2
         )
+        slot["feed_in_ore_per_kwh"] = _rounded(export_price_ore(float(point.price_ore_per_kwh)), 2)
         slot["expected_consumption_kwh"] = _rounded(consumption_kwh)
         slot["expected_pv_kwh"] = _rounded(max(0.0, inputs.hourly_pv_profile_kwh[hour] * factor))
         key = point.timestamp.replace(tzinfo=None)
@@ -337,7 +339,6 @@ def _planning_payload(
         },
         "economics": {
             "vat_factor": _rounded(settings.tariff_vat_factor if settings.objective_include_vat else 1.0),
-            "feed_in_ore_per_kwh": _rounded(settings.feed_in_tariff_ore, 2),
         },
         "reserve": {
             "enabled": bool(settings.reserve_soc_enabled),

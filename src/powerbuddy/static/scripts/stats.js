@@ -43,25 +43,25 @@
 		['good', 'fair', 'bad'].forEach((name) => element.classList.toggle(`is-${name}`, name === tone));
 	}
 
-	function toneOf(value, reference, good, bad) {
+	// Money paid is never green, however cheap it was: amber, or red when it is dear
+	function paidTone(value, reference, limit) {
 		if (value === null || reference === null || !(reference > 0)) return '';
-		if (value <= reference * good) return 'good';
-		return value <= reference * bad ? 'fair' : 'bad';
+		return value <= reference * limit ? 'fair' : 'bad';
 	}
 
 	const savedTone = (value) => (Math.abs(value) < 0.5 ? '' : value > 0 ? 'good' : 'bad');
 
-	// A month: what each used kWh cost, against the month's average price
+	// A month: red from 1,000 kr
 	function monthTone(row) {
-		if (row.bill_kr <= 0) return 'good';
-		return row.load_kwh > 0 ? toneOf(row.bill_kr / row.load_kwh, row.average_price_kr, 0.6, 1) : '';
+		if (row.bill_kr < 0) return 'good';
+		return row.bill_kr < 1000 ? 'fair' : 'bad';
 	}
 
 	// A day: against the month's other days. The newest one may not be over, so it is not judged
 	function dayTone(row) {
-		if (row.bill_kr <= 0) return 'good';
+		if (row.bill_kr < 0) return 'good';
 		if (row === newestDay()) return '';
-		return toneOf(row.bill_kr, average(), 0.85, 1.15);
+		return paidTone(row.bill_kr, average(), 1.15);
 	}
 
 	const newestDay = () => (data.month === data.months[data.months.length - 1].key ? data.days[data.days.length - 1] : null);
@@ -70,10 +70,6 @@
 	const periodText = (row) => (view === 'days'
 		? dateText(row.key, { weekday: 'long', day: 'numeric', month: 'long' })
 		: monthText(row.key));
-
-	function boughtAndSold(row) {
-		return pbT('stats.paidAndEarned', { paid: kr(row.paid_kr), earned: kr(row.earned_kr) });
-	}
 
 	function showMessage(text, link) {
 		message.textContent = text;
@@ -89,16 +85,16 @@
 
 	function renderSummary(row) {
 		show('bill', kr(row.bill_kr), monthTone(row));
-		byId('billMeta').textContent = boughtAndSold(row);
-		show('bought', kwh(row.import_kwh), toneOf(row.paid_price_kr, row.average_price_kr, 0.95, 1.05));
+		byId('billMeta').textContent = pbT('stats.afterSale', { net: kr(row.net_kr) });
+		show('bought', kwh(row.import_kwh), paidTone(row.paid_price_kr, row.average_price_kr, 1.05));
 		byId('boughtMeta').textContent = row.paid_price_kr === null || row.average_price_kr === null
 			? ''
 			: pbT('stats.boughtMeta', { paid: number(row.paid_price_kr, 2), average: number(row.average_price_kr, 2) });
-		show('sold', kwh(row.export_kwh), savedTone(row.earned_kr));
+		byId('sold').textContent = kwh(row.export_kwh);
 		byId('soldMeta').textContent = pbT('stats.soldMeta', { earned: kr(row.earned_kr) });
-		show('battery', kr(row.battery_saved_kr), savedTone(row.battery_saved_kr));
-		show('solar', kr(row.solar_saved_kr), savedTone(row.solar_saved_kr));
-		byId('solarMeta').textContent = pbT('stats.solarMeta', { produced: kwh(row.pv_kwh) });
+		byId('solar').textContent = kwh(row.pv_kwh);
+		show('saved', kr(row.saved_kr), savedTone(row.saved_kr));
+		byId('savedMeta').textContent = pbT('stats.savedMeta', { without: kr(row.without_kr) });
 		byId('note').textContent = `${pbT('stats.note')} ${pbT('stats.colors')}`
 			+ (row.unpriced_hours ? ` ${pbT('stats.unpriced', { hours: row.unpriced_hours })}` : '');
 		byId('note').classList.toggle('is-needed', row.unpriced_hours > 0);
@@ -215,7 +211,7 @@
 				: monthText(row.key);
 			line.appendChild(name);
 			const tone = billTone(row);
-			[[kwh(row.import_kwh)], [kwh(row.export_kwh)], [kr(row.bill_kr), tone]].forEach(([text, name]) => {
+			[[kwh(row.import_kwh)], [kwh(row.export_kwh)], [`${number(row.bill_kr, 2)} kr`, tone]].forEach(([text, name]) => {
 				const cell = document.createElement('td');
 				cell.textContent = text;
 				if (name) cell.className = `is-${name}`;

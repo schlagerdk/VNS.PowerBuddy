@@ -2296,6 +2296,7 @@ def get_config() -> dict[str, object]:
         "max_charge_kw_override": settings.max_charge_kw_override,
         "max_discharge_kw_override": settings.max_discharge_kw_override,
         "feed_in_tariff_ore": settings.feed_in_tariff_ore,
+        "feed_in_spot_fee_ore": settings.feed_in_spot_fee_ore,
         "charge_efficiency": settings.charge_efficiency,
         "discharge_efficiency": settings.discharge_efficiency,
         "cycle_degradation_cost_ore_per_kwh": settings.cycle_degradation_cost_ore_per_kwh,
