@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.35 (unreleased)
+## 1.0.35 (2026-12-21)
 
 ### Added
 - A button next to the menu opens the statistics. It takes the place of the menu item.
