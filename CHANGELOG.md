@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.36 (unreleased)
+## 1.0.36 (2026-12-22)
 
 ### Added
 - `?pbMode=flow` shows the energy as a drawing, for a frame on another page: the inverter in the middle, the solar

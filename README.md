@@ -63,7 +63,7 @@ Core capabilities:
 
 ## Compatibility
 
-This release (`v1.0.35`) targets Fronius-based installations and uses Fronius local API endpoints for telemetry/control.
+This release (`v1.0.36`) targets Fronius-based installations and uses Fronius local API endpoints for telemetry/control.
 
 Current status:
 
