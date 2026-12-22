@@ -79,6 +79,8 @@
   "hero.backup": "Backup mode",
   "hero.charging": "Charging",
   "hero.discharging": "Discharging",
+  "flow.batteryCharging": "Charging",
+  "flow.title": "Energy flow",
   "alert.low": "Low price - good time to use power",
   "alert.medium": "Reasonable price - perfectly fine",
   "alert.high": "High price - save if possible",

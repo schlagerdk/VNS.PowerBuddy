@@ -2,6 +2,27 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.36 (unreleased)
+
+### Added
+- `?pbMode=flow` shows the energy as a drawing, for a frame on another page: the inverter in the middle, the solar
+  panels above, the grid to the left, the battery to the right with its charge as a ring, the house below and the car's
+  charger while a car is plugged in. Each point's line moves slowly the way the energy runs, in the point's colour, and
+  is grey under 10 W with a dash for its value, and an arrow on it shows the way. The price stands in a corner. It is a light page like
+  `?pbMode=figures`, its height follows its width, and a narrow frame gets the points closer together. The page around
+  it may say how high it may grow (`postMessage({ type: 'powerbuddy-flow-space', height })`), and the rows then spread
+  out to fill it, up to half again.
+- `&static=1` keeps the drawing's lines still, so nothing is drawn between updates. The Electron app, which draws
+  without a GPU, gets that by default (the moving lines cost it most of a CPU core); `&static=0` moves them there too.
+- `?simulate=charge`, `discharge`, `sell`, `buy` or `car` shows the live figures (also on the dashboard) as they would
+  look then, without controlling the battery or the charger.
+
+### Changed
+- `?pbMode=figures`, the key figures for a frame on another page, is now a page of its own: only the figures and one
+  small script (`hero.js`), without the chart, menu, dialogs and the dashboard's script. It has a quarter of the
+  elements and an eighth of the script it had, asks only for the live figures (every five seconds), and shows the
+  price, the energy figures and the charger as before. `?pbMode=embed` is still the whole dashboard without the name.
+
 ## 1.0.35 (2026-12-21)
 
 ### Added

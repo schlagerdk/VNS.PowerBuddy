@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="da" class="flow-mode">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="robots" content="noindex" />
+	<title>PowerBuddy</title>
+	<link rel="stylesheet" href="/powerbuddy/static/css/flow.css?v={{version}}" />
+</head>
+<body class="">
+	<!-- The energy as a drawing, for a frame on another page (?pbMode=flow). The frame measures .pb-flow -->
+	{{include:icons.html}}
+	<div class="page">
+		<div class="pb-flow">
+			<div class="pb-flow-price">
+				<div class="pb-flow-price-label">{{t:hero.priceNow}}</div>
+				<div class="hero-price">–</div>
+			</div>
+			<svg class="pb-flow-drawing" viewBox="0 0 560 515" role="img" aria-label="{{t:flow.title}}"></svg>
+		</div>
+	</div>
+	<script src="/powerbuddy/static/scripts/hero.js?v={{version}}"></script>
+</body>
+</html>

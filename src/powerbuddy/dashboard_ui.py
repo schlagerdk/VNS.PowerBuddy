@@ -49,6 +49,18 @@ def render_stats_html() -> str:
     return _localize(_STATS_TEMPLATE_PATH.read_text(encoding="utf-8"))
 
 
+# Pages for a frame on another page, each with only hero.js: the key figures, and the energy as a drawing
+_FRAME_TEMPLATES = {"figures": "figures.html", "flow": "flow.html"}
+
+
+def render_frame_html(mode: str) -> str | None:
+    """The page of a frame mode (?pbMode=figures or flow), or None for a mode that shows the whole dashboard."""
+    name = _FRAME_TEMPLATES.get(mode)
+    if name is None:
+        return None
+    return _localize(_SOURCE_TEMPLATE_PATH.with_name(name).read_text(encoding="utf-8"))
+
+
 def render_dashboard_html(*, title: str, icon_url: str, favicon_url: str, apple_touch_icon_url: str) -> str:
     # Serve the exact source template to keep UI/UX structure 1:1.
     if _SOURCE_TEMPLATE_HTML:

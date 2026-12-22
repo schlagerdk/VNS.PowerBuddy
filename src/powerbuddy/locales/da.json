@@ -79,6 +79,8 @@
   "hero.backup": "Backupdrift",
   "hero.charging": "Lader",
   "hero.discharging": "Aflader",
+  "flow.batteryCharging": "Oplader",
+  "flow.title": "Energistrøm",
   "alert.low": "Lav pris - god tid at bruge strøm",
   "alert.medium": "Fornuftig pris - helt ok",
   "alert.high": "Høj pris - spar hvis muligt",

@@ -1,0 +1,71 @@
+<div class="hero-section">
+	<div class="hero-layout">
+		<div class="hero-pane hero-pane-price">
+			<div class="current-hour">
+				<div class="hero-col">
+					<div class="hero-price-label">{{t:hero.priceNow}}</div>
+					<div class="hero-price">1,09 kr</div>
+						<div class="alert pb-now-alert alert-info d-flex align-items-center" role="alert">
+							<svg class="pb-now-alert-icon bi flex-shrink-0 me-2" role="img" aria-label="{{t:alert.label.medium}}">
+								<use href="#info-fill" xlink:href="#info-fill"></use>
+							</svg>
+							<div class="pb-now-alert-content">
+								<div class="pb-now-alert-text">{{t:alert.medium}}</div>
+							</div>
+						</div>
+					<div class="hero-energy-mobile ">
+						<span id="pbNetBadge" class="hero-energy-badge net net-export"><span class="badge-label">🔌 {{t:hero.netBadge}}</span> <span id="pbNetBadgeValue">&#x2191; 293 W</span></span>
+						<span class="hero-energy-badge solar"><span class="badge-label">☀️ {{t:hero.solarBadge}}</span> <span id="pbSolarBadgeValue">3,2 kW</span></span>
+						<span class="hero-energy-badge consumption"><span class="badge-label">⚡ {{t:hero.consumptionBadge}}</span> <span id="pbConsumptionBadgeValue">2,8 kW</span></span>
+						<span id="pbEvBadge" class="hero-energy-badge ev" style="display:none;"><span class="badge-label"><span class="pb-ev-car-icon" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M 20 55 L 25 45 L 35 40 L 65 40 L 75 45 L 80 55 L 80 70 L 75 75 L 25 75 L 20 70 Z" fill="#4caf50" stroke="#2e7d32" stroke-width="2"></path><path d="M 35 40 L 40 35 L 60 35 L 65 40" fill="#81c784" stroke="#2e7d32" stroke-width="1.5"></path><rect x="30" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><rect x="55" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><circle cx="30" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="70" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="30" cy="75" r="4" fill="#616161"></circle><circle cx="70" cy="75" r="4" fill="#616161"></circle><path d="M 50 25 L 45 35 L 50 35 L 47 45 L 55 35 L 50 35 Z" fill="#ffeb3b" stroke="#f9a825" stroke-width="1.5" opacity="0.9"></path></svg></span><span>Wattpilot:</span></span> <span id="pbEvBadgeValue">0,0 kW</span></span>
+						<span id="pbBatteryBadge" class="hero-energy-badge battery battery-idle"><span class="badge-label"><span id="pbBatteryLinkMobile" class="pb-battery-emoji" aria-hidden="true">🔋</span><span>{{t:hero.batteryBadge}}</span></span> <span id="pbBatteryBadgeSoc">100%</span> <span id="pbBatteryBadgeFlow" class="flow-note">{{t:hero.standby}}</span></span>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="hero-pane-energy">
+			<div id="pbNetStat" class="hero-energy-stat net net-export">
+				<div class="hero-energy-stat-icon"><span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use id="pbNetIcon" href="#pb-i-grid"></use></svg></span></div>
+				<div class="hero-energy-stat-label">{{t:hero.net}}</div>
+				<div id="pbNetValue" class="hero-energy-stat-value">&#x2191; 293 W</div>
+				<div id="pbNetMeta" class="hero-energy-stat-meta">{{t:hero.selling}}</div>
+			</div>
+			<div class="hero-energy-stat solar">
+				<div class="hero-energy-stat-icon"><span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-sun"></use></svg></span></div>
+				<div class="hero-energy-stat-label">{{t:hero.solar}}</div>
+				<div id="pbSolarValue" class="hero-energy-stat-value">3,2 kW</div>
+				<div id="pbSolarMeta" class="hero-energy-stat-meta">–</div>
+			</div>
+			<div class="hero-energy-stat consumption">
+				<div class="hero-energy-stat-icon"><span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-home"></use></svg></span></div>
+				<div class="hero-energy-stat-label">{{t:hero.consumption}}</div>
+				<div id="pbConsumptionValue" class="hero-energy-stat-value">2,8 kW</div>
+				<div id="pbConsumptionSource" class="pb-consumption-source">–</div>
+				<div id="pbEvInline" class="hero-energy-stat-ev-inline" style="display:none;">
+					<span class="hero-energy-stat-ev-icon" aria-hidden="true"><span class="pb-ev-car-icon"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M 20 55 L 25 45 L 35 40 L 65 40 L 75 45 L 80 55 L 80 70 L 75 75 L 25 75 L 20 70 Z" fill="#4caf50" stroke="#2e7d32" stroke-width="2"></path><path d="M 35 40 L 40 35 L 60 35 L 65 40" fill="#81c784" stroke="#2e7d32" stroke-width="1.5"></path><rect x="30" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><rect x="55" y="45" width="15" height="8" rx="2" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"></rect><circle cx="30" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="70" cy="75" r="8" fill="#212121" stroke="#424242" stroke-width="2"></circle><circle cx="30" cy="75" r="4" fill="#616161"></circle><circle cx="70" cy="75" r="4" fill="#616161"></circle><path d="M 50 25 L 45 35 L 50 35 L 47 45 L 55 35 L 50 35 Z" fill="#ffeb3b" stroke="#f9a825" stroke-width="1.5" opacity="0.9"></path></svg></span></span>
+					<span id="pbEvInlineValue" class="hero-energy-stat-ev-value">0,0 kW</span>
+				</div>
+			</div>
+			<div id="pbBatteryStat" class="hero-energy-stat battery battery-idle" data-battery-link="local">
+				<div class="hero-energy-stat-icon"><span id="pbBatteryLinkDesktop" class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17.5" height="10" rx="2.5"/><path d="M22 10.5v3"/><rect class="pb-battery-level" x="4.4" y="9.4" width="12.7" height="5.2" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+				<div class="hero-energy-stat-label">{{t:hero.battery}}</div>
+				<div id="pbBatteryValue" class="hero-energy-stat-value">100%</div>
+				<div id="pbBatteryMeta" class="hero-energy-stat-meta">{{t:hero.standby}}</div>
+			</div>
+			<div id="pbCharger" class="pb-charger" data-state="offline" hidden>
+				<span class="pb-stat-chip" aria-hidden="true"><svg class="pb-stat-glyph"><use href="#pb-i-car"></use></svg></span>
+				<div class="pb-charger-text" aria-live="polite">
+					<div class="pb-charger-label">{{t:charger.title}}</div>
+					<div id="pbChargerState" class="pb-charger-state">–</div>
+					<div id="pbChargerMeta" class="pb-charger-meta"></div>
+					<div id="pbChargerPlan" class="pb-charger-plan" hidden></div>
+				</div>
+				<div class="pb-charger-actions">
+					<button id="pbChargerEnd" type="button" class="pb-charger-btn pb-charger-end is-stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-stop"></use></svg><span>{{t:charger.stop}}</span></button>
+					<button id="pbChargerOpen" type="button" class="pb-charger-btn is-start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-bolt"></use></svg><span>{{t:charger.open}}</span></button>
+					<button id="pbChargerSetup" type="button" class="pb-charger-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg><span>{{t:charger.setup}}</span></button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>

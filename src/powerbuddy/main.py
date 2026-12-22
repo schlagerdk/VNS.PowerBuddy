@@ -29,7 +29,7 @@ from pydantic import SecretStr
 
 from powerbuddy import __version__
 from powerbuddy.config import get_detected_battery_capacity_kwh, set_detected_battery_capacity_kwh, settings
-from powerbuddy.dashboard_ui import render_dashboard_html, render_stats_html
+from powerbuddy.dashboard_ui import render_dashboard_html, render_frame_html, render_stats_html
 from powerbuddy.database import init_db
 from powerbuddy.i18n import normalize_language, t
 from powerbuddy.models import PlanAction, PricePoint, SimulationPoint
@@ -1049,7 +1049,10 @@ async def dashboard(request: Request, secret: str | None = None) -> Response:
     )
     is_authorized = _dashboard_is_authorized(request) or secret_is_valid
 
-    html = render_dashboard_html(
+    pb_mode = (request.query_params.get("pbMode") or "").strip().lower()
+    # The key figures and the drawing are pages of their own: a frame on another page loads only them
+    frame_html = render_frame_html(pb_mode)
+    html = frame_html or render_dashboard_html(
         title="PowerBuddy",
         icon_url=icon_url,
         favicon_url=favicon_url,
@@ -1067,7 +1070,8 @@ async def dashboard(request: Request, secret: str | None = None) -> Response:
         )
     prices = await get_prices()
     html = _dashboard_apply_plan_state(html, dashboard_rows, prices)
-    html = _dashboard_apply_mode_state(html, request.query_params.get("pbMode", ""))
+    if frame_html is None:
+        html = _dashboard_apply_mode_state(html, pb_mode)
     html = _dashboard_apply_runtime_state(html)
     html = _dashboard_apply_auth_state(html, authorized=is_authorized, request=request)
 

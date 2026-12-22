@@ -1,21 +1,3 @@
-		function pbT(key, params) {
-			const catalog = window.PB_I18N || {};
-			let text = Object.prototype.hasOwnProperty.call(catalog, key) ? catalog[key] : key;
-			if (params) {
-				Object.keys(params).forEach((name) => {
-					text = text.split('{' + name + '}').join(String(params[name]));
-				});
-			}
-			return text;
-		}
-
-		// The dashboard's own address, also from the statistics, which lie under it
-		const pbBase = window.location.pathname.replace(/\/+$/, '').replace(/\/stats$/, '');
-
-		function pbDecimal(value) {
-			return String(value).replace('.', pbT('format.decimal'));
-		}
-
 		(function () {
 			// Stretch each flag's dashed line from the flag down to the top of its bar.
 			const wrappers = Array.from(document.querySelectorAll('.bar-wrapper')).filter((w) => w.querySelector('.bar-flag-line'));
@@ -33,13 +15,6 @@
 			if (window.ResizeObserver) {
 				const observer = new ResizeObserver(update);
 				wrappers.forEach((wrapper) => observer.observe(wrapper));
-			}
-		})();
-
-		(function () {
-			const ua = navigator.userAgent || '';
-			if (ua.indexOf('Electron') >= 0) {
-				document.body.classList.add('electron-performance');
 			}
 		})();
 
@@ -1523,43 +1498,6 @@
 		})();
 
 		(function () {
-			// The prices change with the hour; the statistics do not
-			if (!document.getElementById('priceChart')) return;
-			let refreshTimerId = null;
-
-			function getMsUntilNextHourlyRefresh() {
-				const now = new Date();
-				const next = new Date(now);
-				next.setMinutes(0, 2, 0);
-
-				if (next <= now) {
-					next.setHours(next.getHours() + 1);
-				}
-
-				return Math.max(0, next.getTime() - now.getTime());
-			}
-
-			function scheduleNextHourlyRefresh() {
-				if (refreshTimerId) {
-					window.clearTimeout(refreshTimerId);
-				}
-
-				const delayMs = getMsUntilNextHourlyRefresh();
-				refreshTimerId = window.setTimeout(() => {
-					window.location.reload();
-				}, delayMs);
-			}
-
-			scheduleNextHourlyRefresh();
-
-			document.addEventListener('visibilitychange', () => {
-				if (!document.hidden) {
-					scheduleNextHourlyRefresh();
-				}
-			});
-		})();
-
-		(function () {
 			const menuButton = document.getElementById('pbHeaderMenuButton');
 			const menuPanel = document.getElementById('pbMenuPanel');
 			const menuIcon = document.getElementById('pbHeaderMenuIcon');
@@ -2521,356 +2459,6 @@
 		})();
 
 		(function () {
-			if (!document.getElementById('pbNetStat')) return;
-			const round1 = (n) => Math.round(n * 10) / 10;
-			const toDa = (n) => pbDecimal(round1(n).toFixed(1));
-			// Formatér watt: under 1000 W vises som "XXX W", ellers "X,Y kW"
-			const formatPower = (w) => {
-				const absW = Math.abs(w);
-				if (absW < 1000) return `${Math.round(absW)} W`;
-				return `${toDa(absW / 1000)} kW`;
-			};
-			const asNum = (v) => {
-				const n = Number(v);
-				return Number.isFinite(n) ? n : 0;
-			};
-			const defaultReserveMinSoc = 5;
-
-			let batteryDisplayMode = 'percent';
-			let latestBatterySoc = 0;
-			let latestBatteryEtaMinutes = null;
-			let latestBatteryFlowText = pbT('hero.standby');
-			let latestBatteryClockLabel = '';
-			let latestBatteryPowerW = 0;
-			let latestBatteryCapacityKwh = null;
-
-			function formatEtaMinutes(totalMinutes) {
-				const safeMinutes = Math.max(0, Math.round(totalMinutes));
-				const hours = Math.floor(safeMinutes / 60);
-				const minutes = safeMinutes % 60;
-				return pbT('battery.etaFormat', { h: hours, m: minutes });
-			}
-
-			function formatClockFromNow(totalMinutes) {
-				if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return null;
-				const safeMinutes = Math.max(0, Math.round(totalMinutes));
-				const target = new Date(Date.now() + (safeMinutes * 60000));
-				const hh = String(target.getHours()).padStart(2, '0');
-				const mm = String(target.getMinutes()).padStart(2, '0');
-				const dayOffset = safeMinutes > 1440 ? Math.floor(safeMinutes / 1440) : 0;
-				const dayOffsetText = dayOffset === 0 ? '' : ` ${dayOffset > 0 ? `+${dayOffset}` : String(dayOffset)}`;
-				return `${hh}:${mm}${dayOffsetText}`;
-			}
-
-			function pickNested(obj, path) {
-				let cur = obj;
-				for (let i = 0; i < path.length; i += 1) {
-					if (!cur || typeof cur !== 'object' || !(path[i] in cur)) {
-						return null;
-					}
-					cur = cur[path[i]];
-				}
-				return cur;
-			}
-
-			function normalizeCapacityToKwh(rawValue) {
-				const value = asNum(rawValue);
-				if (!Number.isFinite(value) || value <= 0) return null;
-				if (value > 200) {
-					return value / 1000;
-				}
-				return value;
-			}
-
-			function resolveBatteryCapacityKwh(data) {
-				const directCandidates = [
-					data && data.battery_capacity_kwh,
-					data && data.battery_capacity_wh,
-					data && data.battery_capacity,
-					data && data.battery_capacity_maximum,
-					data && data.capacity_maximum,
-					data && data.designed_capacity,
-					data && data.capacity
-				];
-
-				for (let i = 0; i < directCandidates.length; i += 1) {
-					const normalized = normalizeCapacityToKwh(directCandidates[i]);
-					if (normalized) return normalized;
-				}
-
-				const froniusController =
-					pickNested(data, ['Body', 'Data', '0', 'Controller']) ||
-					pickNested(data, ['body', 'data', '0', 'controller']);
-				if (froniusController) {
-					const froniusCandidates = [
-						froniusController.Capacity_Maximum,
-						froniusController.DesignedCapacity
-					];
-					for (let i = 0; i < froniusCandidates.length; i += 1) {
-						const normalized = normalizeCapacityToKwh(froniusCandidates[i]);
-						if (normalized) return normalized;
-					}
-				}
-
-				return null;
-			}
-
-			function resolveReserveMinSoc(data) {
-				const candidates = [
-					data && data.reserve_min_soc,
-					data && data.reserve_soc,
-					data && data.min_soc,
-					data && data.battery_min_soc,
-					data && data.battery_reserve_soc
-				];
-				for (let i = 0; i < candidates.length; i += 1) {
-					const value = asNum(candidates[i]);
-					if (value >= 0 && value <= 95) return value;
-				}
-				return defaultReserveMinSoc;
-			}
-
-			function computeEtaMinutesFromPower(soc, batteryPowerW, batteryCapacityKwh, reserveMinSoc) {
-				if (!Number.isFinite(batteryCapacityKwh) || batteryCapacityKwh <= 0) {
-					return null;
-				}
-
-				const absPowerW = Math.abs(batteryPowerW);
-				if (!Number.isFinite(absPowerW) || absPowerW < 50) {
-					return null;
-				}
-
-				const powerKw = absPowerW / 1000;
-				if (powerKw <= 0) {
-					return null;
-				}
-
-				if (batteryPowerW < -10 && soc < 100) {
-					const energyToFullKwh = ((100 - soc) / 100) * batteryCapacityKwh;
-					const hoursToFull = energyToFullKwh / powerKw;
-					const minutesToFull = hoursToFull * 60;
-					return Number.isFinite(minutesToFull) && minutesToFull >= 0 ? minutesToFull : null;
-				}
-
-				if (batteryPowerW > 10 && soc > reserveMinSoc) {
-					const energyToReserveKwh = ((soc - reserveMinSoc) / 100) * batteryCapacityKwh;
-					const hoursToReserve = energyToReserveKwh / powerKw;
-					const minutesToReserve = hoursToReserve * 60;
-					return Number.isFinite(minutesToReserve) && minutesToReserve >= 0 ? minutesToReserve : null;
-				}
-
-				return null;
-			}
-
-			function getBatteryPrimaryDisplayText() {
-				if (batteryDisplayMode === 'percent') {
-					return `${Math.round(latestBatterySoc)}%`;
-				}
-
-				if (batteryDisplayMode === 'power-capacity') {
-					if (latestBatteryCapacityKwh !== null) {
-						const storedKwh = Math.max(0, (latestBatteryCapacityKwh * latestBatterySoc) / 100);
-						return `${toDa(storedKwh)} kWh`;
-					}
-					return `${Math.round(latestBatterySoc)}%`;
-				}
-
-				if (latestBatteryEtaMinutes === null) {
-					return pbT('battery.timeUnknown');
-				}
-
-				return formatEtaMinutes(latestBatteryEtaMinutes);
-			}
-
-			function renderBatteryPrimaryValue() {
-				const displayValue = getBatteryPrimaryDisplayText();
-				const isTimeMode = batteryDisplayMode === 'time';
-				const isPowerCapacityMode = batteryDisplayMode === 'power-capacity';
-				const secondaryLine = isTimeMode
-					? (latestBatteryClockLabel || pbT('battery.emptyFullUnknown'))
-					: (isPowerCapacityMode
-						? (latestBatteryCapacityKwh !== null ? pbT('battery.capacity', { value: toDa(latestBatteryCapacityKwh) }) : pbT('battery.capacityUnknown'))
-						: latestBatteryFlowText);
-
-				setText('pbBatteryValue', displayValue);
-				setText('pbBatteryMeta', secondaryLine);
-				setText('pbBatteryBadgeSoc', displayValue);
-				setText('pbBatteryBadgeFlow', secondaryLine);
-			}
-
-			function toggleBatteryDisplayMode() {
-				if (batteryDisplayMode === 'percent') {
-					batteryDisplayMode = 'time';
-				} else if (batteryDisplayMode === 'time') {
-					batteryDisplayMode = 'power-capacity';
-				} else {
-					batteryDisplayMode = 'percent';
-				}
-				renderBatteryPrimaryValue();
-			}
-
-			function bindBatteryToggle(el) {
-				if (!el) return;
-				el.style.cursor = 'pointer';
-				el.title = pbT('battery.toggleTitle');
-				el.addEventListener('click', function (event) {
-					event.preventDefault();
-					event.stopPropagation();
-					toggleBatteryDisplayMode();
-				});
-			}
-
-			const cls = {
-				net: ['net-import', 'net-export', 'net-idle'],
-				battery: ['battery-charge', 'battery-discharge', 'battery-idle']
-			};
-
-			function setClass(el, allClasses, nextClass) {
-				if (!el) return;
-				allClasses.forEach(c => el.classList.remove(c));
-				if (nextClass) el.classList.add(nextClass);
-			}
-
-			function setText(id, text) {
-				const el = document.getElementById(id);
-				if (el) el.textContent = text;
-			}
-
-			function asBool(value) {
-				if (typeof value === 'boolean') return value;
-				if (typeof value === 'number') return value !== 0;
-				const text = String(value || '').trim().toLowerCase();
-				return text === '1' || text === 'true' || text === 'yes' || text === 'on';
-			}
-
-			function setDisplay(id, display) {
-				const el = document.getElementById(id);
-				if (el) el.style.display = display;
-			}
-
-			function updateWattpilotRealtime(data) {
-				const chargerAvailable = data && data.charger_available === true;
-				const chargerCharging = asBool(data && data.charger_charging);
-				const chargerPowerRaw = Math.max(0, asNum(data && data.charger_power_w));
-				const chargerPowerW = (chargerPowerRaw > 0 && chargerPowerRaw < 50) ? (chargerPowerRaw * 1000) : chargerPowerRaw;
-				const shouldShow = chargerAvailable && (chargerCharging || chargerPowerW >= 150);
-				const shouldShowInline = chargerPowerW > 0;
-
-				if (!shouldShow) {
-					setDisplay('pbEvBadge', 'none');
-					setDisplay('pbEvInline', 'none');
-					return;
-				}
-
-				const kwText = `${pbDecimal((chargerPowerW / 1000).toFixed(1))} kW`;
-
-				setText('pbEvBadgeValue', kwText);
-				setText('pbEvInlineValue', kwText);
-				setDisplay('pbEvBadge', 'inline-flex');
-				setDisplay('pbEvInline', shouldShowInline ? 'inline-flex' : 'none');
-			}
-
-			function updateHeroRealtime(data) {
-				const pvPowerW = asNum(data && data.pv_power_w);
-				const batterySoc = asNum(data && data.battery_soc);
-				const batteryPowerW = asNum(data && data.battery_power_w);
-				const loadPowerW = asNum(data && data.load_power_w);
-				const gridPowerW = asNum(data && data.grid_power_w);
-				const batteryCapacityKwh = resolveBatteryCapacityKwh(data);
-				const reserveMinSoc = resolveReserveMinSoc(data);
-
-				const isBackupMode = asBool(data && data.is_backup_mode);
-				const gridArrow = gridPowerW > 0 ? '↓' : (gridPowerW < 0 ? '↑' : '•');
-				const gridLabel = isBackupMode ? `⚠️ ${pbT('hero.backup')}` : pbT(gridPowerW > 0 ? 'hero.buying' : (gridPowerW < 0 ? 'hero.selling' : 'hero.standby'));
-				const gridClass = gridPowerW > 0 ? 'net-import' : (gridPowerW < 0 ? 'net-export' : 'net-idle');
-
-				const batteryCharging = batteryPowerW < -10;
-				const batteryDischarging = batteryPowerW > 10;
-				const battArrow = batteryCharging ? '↑' : (batteryDischarging ? '↓' : '');
-				const battLabel = pbT(batteryCharging ? 'hero.charging' : (batteryDischarging ? 'hero.discharging' : 'hero.standby'));
-				const battClass = batteryCharging ? 'battery-charge' : (batteryDischarging ? 'battery-discharge' : 'battery-idle');
-
-				latestBatterySoc = batterySoc;
-				latestBatteryPowerW = batteryPowerW;
-				latestBatteryCapacityKwh = Number.isFinite(batteryCapacityKwh) && batteryCapacityKwh > 0 ? batteryCapacityKwh : null;
-				latestBatteryEtaMinutes = computeEtaMinutesFromPower(batterySoc, batteryPowerW, batteryCapacityKwh, reserveMinSoc);
-				latestBatteryFlowText = batteryCharging || batteryDischarging
-					? `${battArrow} ${battLabel} ${formatPower(Math.abs(batteryPowerW))}`
-					: battLabel;
-				latestBatteryClockLabel = '';
-				if (latestBatteryEtaMinutes !== null) {
-					const clockText = formatClockFromNow(latestBatteryEtaMinutes);
-					if (clockText) {
-						if (batteryDischarging) {
-							latestBatteryClockLabel = pbT('battery.emptyAt', { time: clockText });
-						} else if (batteryCharging) {
-							latestBatteryClockLabel = pbT('battery.fullAt', { time: clockText });
-						}
-					}
-				}
-
-				// When islanded, Fronius confirms backup mode and there is no grid value to show.
-				const gridNetDisplay = isBackupMode ? '' : (gridPowerW === 0 ? '–' : `${gridArrow} ${formatPower(Math.abs(gridPowerW))}`);
-
-				setText('pbNetValue', gridNetDisplay);
-				const netIcon = document.getElementById('pbNetIcon');
-				if (netIcon) netIcon.setAttribute('href', isBackupMode ? '#pb-i-grid-off' : '#pb-i-grid');
-				setText('pbNetMeta', gridLabel);
-				const netMeta = document.getElementById('pbNetMeta');
-				if (netMeta) netMeta.classList.toggle('is-backup-mode', isBackupMode);
-				setText('pbSolarValue', formatPower(Math.max(0, pvPowerW)));
-				setText('pbSolarMeta', pbT(pvPowerW >= 10 ? 'hero.producing' : 'hero.noSun'));
-				setText('pbConsumptionValue', formatPower(Math.max(0, loadPowerW)));
-				// Where most of the consumption comes from right now
-				const sources = [['grid', gridPowerW], ['battery', batteryPowerW], ['sun', pvPowerW]];
-				const source = sources.reduce((most, next) => (next[1] > most[1] ? next : most))[0];
-				const sourceTexts = { grid: pbT('hero.source.grid'), battery: pbT('hero.source.battery'), sun: pbT('hero.source.solar') };
-				setText('pbConsumptionSource', sourceTexts[source]);
-				const consumptionStat = document.getElementById('pbConsumptionSource')?.closest('.hero-energy-stat');
-				if (consumptionStat) consumptionStat.dataset.source = source;
-				const batteryLevel = document.querySelector('#pbBatteryStat .pb-battery-level');
-				if (batteryLevel && Number.isFinite(batterySoc)) {
-					const soc = Math.min(100, Math.max(0, batterySoc));
-					batteryLevel.setAttribute('width', (12.7 * Math.max(soc, 4) / 100).toFixed(2));
-				}
-				renderBatteryPrimaryValue();
-
-				setText('pbNetBadgeValue', gridNetDisplay);
-				setText('pbSolarBadgeValue', formatPower(Math.max(0, pvPowerW)));
-				setText('pbConsumptionBadgeValue', formatPower(Math.max(0, loadPowerW)));
-
-				setClass(document.getElementById('pbNetStat'), cls.net, gridClass);
-				setClass(document.getElementById('pbNetBadge'), cls.net, gridClass);
-				setClass(document.getElementById('pbBatteryStat'), cls.battery, battClass);
-				setClass(document.getElementById('pbBatteryBadge'), cls.battery, battClass);
-				updateWattpilotRealtime(data);
-				if (typeof window.powerBuddyUpdateCharger === 'function') window.powerBuddyUpdateCharger(data);
-			}
-
-			bindBatteryToggle(document.getElementById('pbBatteryStat'));
-			bindBatteryToggle(document.getElementById('pbBatteryValue'));
-			bindBatteryToggle(document.getElementById('pbBatteryMeta'));
-			bindBatteryToggle(document.getElementById('pbBatteryBadge'));
-			bindBatteryToggle(document.getElementById('pbBatteryBadgeSoc'));
-			bindBatteryToggle(document.getElementById('pbBatteryBadgeFlow'));
-
-			async function refreshRealtime() {
-				try {
-					const res = await fetch('?action=inverter-realtime', { cache: 'no-store' });
-					if (!res.ok) return;
-					const data = await res.json();
-					if (!data || data.ok === false) return;
-					updateHeroRealtime(data);
-				} catch (_) {
-					// Keep existing UI values on transient network errors.
-				}
-			}
-
-			refreshRealtime();
-			setInterval(refreshRealtime, 5000);
-		})();
-
-		(function () {
 			const batteryStat = document.getElementById('pbBatteryStat');
 			if (!batteryStat) return;
 			const triggers = [
@@ -2965,7 +2553,8 @@
 			let chipNamesAsked = false;
 			let lastData = null;
 			let chargeKw = 11;
-			const simulated = new URLSearchParams(window.location.search).get('simulate');
+			// The live figures' simulations (hero.js) bring their own charger
+			const simulated = pbEnergySimulation ? null : new URLSearchParams(window.location.search).get('simulate');
 			let hasPassword = false;
 
 			async function post(payload) {
@@ -2989,23 +2578,8 @@
 				return text === key ? pbT('charger.error.failed', { error: code || pbT('common.unknownError') }) : text;
 			}
 
-			function isoDay(date) {
-				return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-			}
-
-			function dayText(date) {
-				const now = new Date();
-				const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-				if (isoDay(date) === isoDay(now)) return pbT('charger.today');
-				if (isoDay(date) === isoDay(next)) return pbT('charger.tomorrow');
-				return date.toLocaleDateString(document.documentElement.lang || 'da', { weekday: 'short', day: 'numeric', month: 'short' });
-			}
-
-			function clockText(date) {
-				return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-			}
-
-			const pad = (value) => String(value).padStart(2, '0');
+			// Shared with the key figures' card, in hero.js
+			const { isoDay, dayText, clockText, pad, weekdayName } = pbCharger;
 
 			function localText(date) {
 				return `${isoDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -3346,22 +2920,8 @@
 				note.classList.toggle('is-over', shown && now > choice.maxPrice);
 			}
 
-			// Weekdays from Monday (0), named as the browser's language names them
-			function weekdayName(day) {
-				const name = new Date(2024, 0, 1 + day).toLocaleDateString(document.documentElement.lang || 'da', { weekday: 'short' }).replace(/\.$/, '');
-				return name.charAt(0).toUpperCase() + name.slice(1);
-			}
-
 			const mondayFirst = (date) => (date.getDay() + 6) % 7;
-
-			function daysText(days) {
-				const sorted = [...days].sort((a, b) => a - b);
-				const key = sorted.join('');
-				if (key === '0123456') return pbT('charger.days.all');
-				if (key === '01234') return pbT('charger.days.weekdays');
-				if (key === '56') return pbT('charger.days.weekend');
-				return sorted.map((day) => weekdayName(day).toLowerCase()).join(', ');
-			}
+			const { daysText } = pbCharger;
 
 			function renderWeekdays() {
 				const holder = el('pbChargerWeekdays');
@@ -3609,33 +3169,16 @@
 				document.querySelector('[data-menu-action="settings"]').click();
 			}
 
-			// What the plan charges with, under the state: the mode and the chip, with its logo
-			function renderPlan(data) {
-				const plan = el('pbChargerPlan');
-				plan.textContent = '';
-				plan.hidden = !data.charger_charge_mode;
-				if (plan.hidden) return;
-				const mode = document.createElement('span');
-				mode.className = 'pb-charger-plan-item';
-				mode.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-${data.charger_charge_mode === 'eco' ? 'leaf' : 'bolt'}"></use></svg>`;
-				mode.append(pbT(`charger.${data.charger_charge_mode}`));
-				if (typeof data.charger_max_price === 'number') mode.append(` · ${pbT('charger.maxShort', { price: pbDecimal(data.charger_max_price.toFixed(2)) })}`);
-				plan.appendChild(mode);
-				if (typeof data.charger_battery_limit === 'number' && data.charger_battery_limit < 100) {
-					const battery = document.createElement('span');
-					battery.className = 'pb-charger-plan-item';
-					battery.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-battery"></use></svg>';
-					battery.append(pbT('charger.batteryLeaves', { limit: data.charger_battery_limit }));
-					plan.appendChild(battery);
-				}
+			// The chip of the plan, with its logo, for the card's plan line
+			function chipItem(data) {
 				const name = data.charger_chip ? chipNames.get(data.charger_chip) : '';
-				if (!name) return;
+				if (!name) return null;
 				const chip = document.createElement('span');
 				chip.className = 'pb-charger-plan-item';
 				const logo = brandLogo(name);
 				if (logo) chip.appendChild(logo);
 				chip.append(name);
-				plan.appendChild(chip);
+				return chip;
 			}
 
 			window.powerBuddyUpdateCharger = function (data) {
@@ -3643,58 +3186,12 @@
 				if (data && data.charger_can_control === true && !chipNamesAsked) askChipNames();
 				if (simulated) data = simulation(data || {});
 				lastData = data;
-				const wasHidden = card.hidden;
-				card.hidden = !(data && data.charger_configured);
-				if (wasHidden !== card.hidden) window.dispatchEvent(new Event('resize'));
-				if (card.hidden) return;
+				if (!pbCharger.render(card, data, chipItem(data || {}))) return;
 
 				const state = data.charger_state;
 				const control = data.charger_control;
 				const online = data.charger_available === true;
 				const canControl = data.charger_can_control === true;
-				const power = `${pbDecimal((Number(data.charger_power_w || 0) / 1000).toFixed(1))} kW`;
-				let title = pbT(`charger.state.${state}`, { power });
-				let meta = '';
-				if (typeof data.charger_target_kwh === 'number') {
-					// Ready by a time: that time leads until the car charges, and under it what it has had and what comes
-					const end = new Date(data.charger_end_epoch * 1000);
-					const had = pbDecimal(Number(data.charger_charged_kwh || 0).toFixed(1));
-					const target = pbDecimal(String(data.charger_target_kwh));
-					const amount = data.charger_charged_kwh ? pbT('charger.meta.amount', { energy: had, target }) : `${target} kWh`;
-					// The day only when it is not the coming time of that name, as there is little room on a phone
-					const by = end.getTime() - Date.now() <= 24 * 3600000
-						? pbT('charger.meta.readyAt', { time: clockText(end) })
-						: pbT('charger.meta.readyBy', { day: dayText(end).toLowerCase(), time: clockText(end) });
-					if (state === 'ready_wait') title = by;
-					let next = '';
-					if (state === 'charging') next = by;
-					else if (!data.charger_car_connected) next = pbT('charger.meta.noCar');
-					else if (state === 'ready_wait' && data.charger_next_epoch) next = pbT('charger.meta.next', { time: clockText(new Date(data.charger_next_epoch * 1000)) });
-					meta = next ? `${amount} · ${next}` : amount;
-				} else if (control === 'scheduled' && data.charger_end_epoch) {
-					const start = new Date(data.charger_start_epoch * 1000);
-					const end = clockText(new Date(data.charger_end_epoch * 1000));
-					if (state === 'scheduled') {
-						title = `${clockText(start)}–${end}`;
-						const repeats = Array.isArray(data.charger_repeat_days) && data.charger_repeat_days.length;
-						if (repeats) meta = pbT('charger.meta.repeat', { day: dayText(start), days: daysText(data.charger_repeat_days) });
-						else meta = pbT(data.charger_car_connected ? 'charger.meta.once' : 'charger.meta.onceNoCar', { day: dayText(start) });
-					} else if (Array.isArray(data.charger_repeat_days) && data.charger_repeat_days.length) {
-						meta = pbT('charger.meta.repeatUntil', { time: end, days: daysText(data.charger_repeat_days) });
-					} else {
-						meta = pbT('charger.meta.until', { time: end });
-					}
-				} else if (state === 'expired') {
-					meta = pbT('charger.meta.expired');
-				} else if (state === 'blocked') {
-					meta = pbT('charger.meta.blocked');
-				} else if (data.charger_car_connected && data.charger_session_kwh) {
-					meta = pbT('charger.meta.session', { energy: pbDecimal(Number(data.charger_session_kwh).toFixed(1)) });
-				}
-				card.dataset.state = state;
-				el('pbChargerState').textContent = title;
-				el('pbChargerMeta').textContent = meta;
-				renderPlan(data);
 				const open = el('pbChargerOpen');
 				let opening = 'open';
 				if (state === 'charging' || control === 'charging') opening = 'changeCharging';

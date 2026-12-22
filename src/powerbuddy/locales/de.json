@@ -79,6 +79,8 @@
   "hero.backup": "Notstrombetrieb",
   "hero.charging": "Lädt",
   "hero.discharging": "Entlädt",
+  "flow.batteryCharging": "Lädt auf",
+  "flow.title": "Energiefluss",
   "alert.low": "Niedriger Preis - gute Zeit für Stromverbrauch",
   "alert.medium": "Angemessener Preis - völlig in Ordnung",
   "alert.high": "Hoher Preis - wenn möglich sparen",
