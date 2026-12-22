@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.38 (unreleased)
+## 1.0.38 (2026-12-22)
 
 ### Added
 - Electric heating: a switch in the settings gives the reduced elafgift on what is bought over 4,000 kWh in a
