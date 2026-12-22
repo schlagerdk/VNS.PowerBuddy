@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.37 (unreleased)
+## 1.0.37 (2026-12-22)
 
 ### Added
 - Statistics: a kr/kWh choice over the chart shows what the house used each day or month instead of the bill, the
