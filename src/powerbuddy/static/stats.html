@@ -73,16 +73,22 @@
 						<div id="readoutValue" class="value"></div>
 						<div id="readoutMeta" class="meta"></div>
 					</div>
-					<div class="toggle" role="group" aria-label="{{t:stats.show}}">
-						<button type="button" data-view="days">{{t:stats.days}}</button>
-						<button type="button" data-view="months">{{t:stats.months}}</button>
+					<div class="chart-controls">
+						<div class="toggle" role="group" aria-label="{{t:stats.unit}}">
+							<button type="button" data-unit="kr">kr</button>
+							<button type="button" data-unit="kwh">kWh</button>
+						</div>
+						<div class="toggle" role="group" aria-label="{{t:stats.show}}">
+							<button type="button" data-view="days">{{t:stats.days}}</button>
+							<button type="button" data-view="months">{{t:stats.months}}</button>
+						</div>
 					</div>
 				</div>
 				<div id="chart" class="chart"></div>
 				<details class="numbers">
 					<summary>{{t:stats.numbers}}</summary>
 					<table>
-						<thead><tr><th id="periodHead" scope="col"></th><th scope="col">{{t:stats.bought}}</th><th scope="col">{{t:stats.sold}}</th><th scope="col">{{t:stats.bill}}</th></tr></thead>
+						<thead><tr><th id="periodHead" scope="col"></th><th scope="col">{{t:stats.used}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.bought}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.sold}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.bill}}<span class="head-unit">kr</span></th></tr></thead>
 						<tbody id="rows"></tbody>
 					</table>
 				</details>

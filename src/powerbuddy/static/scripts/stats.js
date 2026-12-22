@@ -9,9 +9,12 @@
 	const message = byId('message');
 	const chart = byId('chart');
 	const toggles = Array.from(document.querySelectorAll('[data-view]'));
+	const unitToggles = Array.from(document.querySelectorAll('[data-unit]'));
 
 	let data = null;
 	let view = 'days';
+	// What the chart shows: the bill in kr, or what the house used in kWh
+	let unit = 'kr';
 	// The month on the card. The days, which are in data, follow when they have been fetched
 	let shown = null;
 	let request = 0;
@@ -64,7 +67,7 @@
 	function dayTone(row) {
 		if (row.bill_kr < 0) return 'good';
 		if (row === newestDay()) return '';
-		return paidTone(row.bill_kr, average(), 1.15);
+		return paidTone(row.bill_kr, average('bill_kr'), 1.15);
 	}
 
 	const newestDay = () => (data.month === data.months[data.months.length - 1].key ? data.days[data.days.length - 1] : null);
@@ -114,20 +117,30 @@
 	}
 
 	function renderReadout(row) {
-		byId('readoutTitle').textContent = row ? periodText(row) : pbT(view === 'days' ? 'stats.billPerDay' : 'stats.billPerMonth');
+		const energy = unit === 'kwh';
+		const titles = energy ? ['stats.usePerDay', 'stats.usePerMonth'] : ['stats.billPerDay', 'stats.billPerMonth'];
+		byId('readoutTitle').textContent = row ? periodText(row) : pbT(titles[view === 'days' ? 0 : 1]);
 		const month = data.months.find((item) => item.key === data.month);
-		show(
-			'readoutValue',
-			row ? kr(row.bill_kr) : pbT('stats.average', { bill: kr(average()) }),
-			row ? billTone(row) : (view === 'days' ? monthTone(month) : ''),
-		);
-		byId('readoutMeta').textContent = row
-			? pbT('stats.boughtAndSoldKwh', { bought: kwh(row.import_kwh), sold: kwh(row.export_kwh) })
-			: '';
+		if (energy) {
+			show('readoutValue', row ? kwh(row.load_kwh) : pbT('stats.average', { bill: kwh(average('load_kwh')) }), '');
+		} else {
+			show(
+				'readoutValue',
+				row ? kr(row.bill_kr) : pbT('stats.average', { bill: kr(average('bill_kr')) }),
+				row ? billTone(row) : (view === 'days' ? monthTone(month) : ''),
+			);
+		}
+		// What was used, also beside the bill: the day's or month's own, or the average of them
+		let meta = '';
+		if (row) meta = pbT('stats.usedBoughtSold', { used: kwh(row.load_kwh), bought: kwh(row.import_kwh), sold: kwh(row.export_kwh) });
+		else if (!energy) meta = pbT(view === 'days' ? 'stats.usedPerDay' : 'stats.usedPerMonth', { used: kwh(average('load_kwh')) });
+		byId('readoutMeta').textContent = meta;
 	}
 
 	const rows = () => (view === 'days' ? data.days : data.months);
-	const average = () => rows().reduce((sum, row) => sum + row.bill_kr, 0) / Math.max(1, rows().length);
+	const average = (field) => rows().reduce((sum, row) => sum + row[field], 0) / Math.max(1, rows().length);
+	const amount = (row) => (unit === 'kwh' ? row.load_kwh : row.bill_kr);
+	const amountText = (value) => (unit === 'kwh' ? kwh(value) : kr(value));
 
 	// Every day of the month has its place, also the ones that have not been yet
 	function slots() {
@@ -141,7 +154,7 @@
 	}
 
 	function renderChart() {
-		const bills = rows().map((row) => row.bill_kr);
+		const bills = rows().map(amount);
 		const highest = Math.max(0, ...bills);
 		const lowest = Math.min(0, ...bills);
 		const step = axisStep(Math.max(1, highest - lowest));
@@ -181,12 +194,13 @@
 			column.appendChild(label);
 			if (row) {
 				column.type = 'button';
-				column.setAttribute('aria-label', `${periodText(row)}: ${kr(row.bill_kr)}`);
+				const value = amount(row);
+				column.setAttribute('aria-label', `${periodText(row)}: ${amountText(value)}`);
 				const bar = document.createElement('i');
-				const from = percent(Math.max(0, row.bill_kr));
+				const from = percent(Math.max(0, value));
 				bar.style.top = `${from}%`;
-				bar.style.height = `${percent(Math.min(0, row.bill_kr)) - from}%`;
-				if (row.bill_kr < 0) bar.className = 'earned';
+				bar.style.height = `${percent(Math.min(0, value)) - from}%`;
+				if (value < 0) bar.className = 'earned';
 				column.appendChild(bar);
 				column.addEventListener('pointerenter', () => activate(column, row));
 				column.addEventListener('focus', () => activate(column, row));
@@ -203,6 +217,7 @@
 			if (event.pointerType === 'mouse') activate(null, null);
 		});
 		plot.appendChild(columns);
+		chart.classList.toggle('is-energy', unit === 'kwh');
 		chart.replaceChildren(plot);
 		renderReadout(null);
 	}
@@ -213,14 +228,29 @@
 			const line = document.createElement('tr');
 			const name = document.createElement('th');
 			name.scope = 'row';
-			name.textContent = view === 'days'
-				? dateText(row.key, { weekday: 'short', day: 'numeric', month: 'short' })
-				: monthText(row.key);
+			if (view === 'days') {
+				// The month is above the table already; a phone shows the weekday and the day only
+				const long = document.createElement('span');
+				long.className = 'date-long';
+				long.textContent = dateText(row.key, { weekday: 'short', day: 'numeric', month: 'short' });
+				const short = document.createElement('span');
+				short.className = 'date-short';
+				short.textContent = dateText(row.key, { weekday: 'short', day: 'numeric' });
+				name.append(long, short);
+			} else {
+				name.textContent = monthText(row.key);
+			}
 			line.appendChild(name);
 			const tone = billTone(row);
-			[[kwh(row.import_kwh)], [kwh(row.export_kwh)], [`${number(row.bill_kr, 2)} kr`, tone]].forEach(([text, name]) => {
+			// The unit stands in each cell, and in the heading instead on a phone, where five columns must fit
+			const energy = (value) => [number(value, value < 100 ? 1 : 0), 'kWh'];
+			[[...energy(row.load_kwh)], [...energy(row.import_kwh)], [...energy(row.export_kwh)], [number(row.bill_kr, 2), 'kr', tone]].forEach(([text, suffix, name]) => {
 				const cell = document.createElement('td');
 				cell.textContent = text;
+				const unitText = document.createElement('span');
+				unitText.className = 'unit';
+				unitText.textContent = `\u00a0${suffix}`;
+				cell.appendChild(unitText);
 				if (name) cell.className = `is-${name}`;
 				line.appendChild(cell);
 			});
@@ -241,10 +271,32 @@
 	function render() {
 		showMonth(data.month);
 		toggles.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+		unitToggles.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.unit === unit)));
 		message.hidden = true;
 		content.hidden = false;
 		renderChart();
 		renderTable();
+		fitChart();
+	}
+
+	// In a frame the chart takes the height the frame has left, so the cards fit without a scrollbar.
+	// The open table may still scroll: the chart keeps the height it had before it was opened.
+	function fitChart() {
+		const frame = document.documentElement.clientHeight;
+		if (mode !== 'embed' || content.hidden || !frame || document.querySelector('.numbers[open]')) return;
+		chart.style.height = '';
+		const natural = chart.offsetHeight;
+		const page = getComputedStyle(content.parentElement);
+		const used = content.getBoundingClientRect().bottom + window.scrollY + parseFloat(page.paddingBottom);
+		const spare = frame - used;
+		const height = Math.round(Math.min(360, Math.max(160, natural + spare)));
+		if (height !== natural) chart.style.height = `${height}px`;
+	}
+
+	let fitting = 0;
+	function fitSoon() {
+		cancelAnimationFrame(fitting);
+		fitting = requestAnimationFrame(fitChart);
 	}
 
 	async function openMonth(month, nextView) {
@@ -296,5 +348,16 @@
 		view = button.dataset.view;
 		render();
 	}));
+	unitToggles.forEach((button) => button.addEventListener('click', () => {
+		unit = button.dataset.unit;
+		render();
+	}));
+	if (mode === 'embed') {
+		window.addEventListener('resize', fitSoon);
+		document.querySelector('.numbers').addEventListener('toggle', fitSoon);
+		window.addEventListener('message', (event) => {
+			if (event.data && event.data.type === 'powerbuddy-modal-opened') fitSoon();
+		});
+	}
 	openMonth();
 })();

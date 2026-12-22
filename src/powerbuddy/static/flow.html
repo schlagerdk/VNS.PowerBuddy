@@ -12,9 +12,12 @@
 	{{include:icons.html}}
 	<div class="page">
 		<div class="pb-flow">
-			<div class="pb-flow-price">
-				<div class="pb-flow-price-label">{{t:hero.priceNow}}</div>
+			<!-- The server sets the price and its level (the alert class), as on the dashboard -->
+			<div class="alert pb-now-alert alert-info pb-flow-price" role="alert">
+				<span class="pb-flow-price-dot" aria-hidden="true"></span>
+				<span class="pb-flow-hidden">{{t:hero.priceNow}}</span>
 				<div class="hero-price">–</div>
+				<span class="pb-flow-price-level"></span>
 			</div>
 			<svg class="pb-flow-drawing" viewBox="0 0 560 515" role="img" aria-label="{{t:flow.title}}"></svg>
 		</div>

@@ -49,23 +49,61 @@ body {
 	overflow: visible;
 }
 
+/* The price now as a chip in the corner, in the colour of its level */
 .pb-flow-price {
+	--level: 59, 130, 246;
 	position: absolute;
 	top: 0;
 	left: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px 6px 10px;
+	border: 1px solid rgba(var(--level), 0.35);
+	border-radius: 999px;
+	background: rgba(var(--level), 0.1);
 	line-height: 1.2;
+	white-space: nowrap;
 }
 
-.pb-flow-price-label {
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.02em;
-	color: #64748b;
+.pb-flow-price.alert-success {
+	--level: 54, 209, 165;
+}
+
+.pb-flow-price.alert-warning {
+	--level: 249, 115, 22;
+}
+
+.pb-flow-price.alert-danger {
+	--level: 248, 113, 113;
+}
+
+/* For a screen reader only */
+.pb-flow-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.pb-flow-price-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: rgb(var(--level));
 }
 
 .pb-flow-price .hero-price {
-	font-size: 16px;
+	font-size: 15px;
 	font-weight: 800;
+	color: rgb(var(--level));
+}
+
+.pb-flow-price-level {
+	font-size: 12px;
+	font-weight: 700;
 	color: #94a3b8;
 }
 
@@ -199,11 +237,15 @@ body {
 	color: #cbd5e1;
 }
 
-/* The narrow drawing has its points closer together; the text scales a little less than the drawing */
+/* A narrow frame: the price chip without its level, so it keeps clear of the sun */
+.pb-flow[data-layout="narrow"] .pb-flow-price {
+	padding: 4px 10px 4px 8px;
+}
+
 .pb-flow[data-layout="narrow"] .pb-flow-price .hero-price {
 	font-size: 13px;
 }
 
-.pb-flow[data-layout="narrow"] .pb-flow-price-label {
-	font-size: 10px;
+.pb-flow[data-layout="narrow"] .pb-flow-price-level {
+	display: none;
 }

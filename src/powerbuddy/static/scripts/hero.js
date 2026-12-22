@@ -729,6 +729,12 @@
 				node('use', { href: '#pb-i-bolt', x: at.inverter.x - 12, y: at.inverter.y - 12, width: 24, height: 24 }, inverter);
 			}
 
+			// The price's level in short words, from the level the server gave it
+			const price = holder.querySelector('.pb-flow-price');
+			const level = ['success', 'info', 'warning', 'danger'].find((name) => price && price.classList.contains(`alert-${name}`));
+			const levelKeys = { success: 'flow.price.low', info: 'flow.price.medium', warning: 'flow.price.high', danger: 'flow.price.peak' };
+			if (level) price.querySelector('.pb-flow-price-level').textContent = pbT(levelKeys[level]);
+
 			pbLive.on((data) => {
 				lastData = data;
 				draw();

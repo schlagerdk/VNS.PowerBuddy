@@ -66,16 +66,16 @@ html.embed {
 	height: 20px;
 }
 
-/* In a frame the header is only its buttons: they stand in the card's corner, beside the month */
-.embed .header {
-	position: absolute;
-	top: 31px;
-	right: 34px;
-	margin: 0;
-}
+/* In a frame the header is only its buttons, where the dashboard has them: on their own row above the cards,
+   and on a narrow frame in the first card's corner (powerbuddy.css places them), here beside the month */
+@media (max-width: 900px) {
+	.embed .summary {
+		padding-top: 10px;
+	}
 
-.embed .summary-head {
-	padding-right: 106px;
+	.embed .summary-head {
+		padding-right: 106px;
+	}
 }
 
 .month-nav {
@@ -236,6 +236,13 @@ html.embed {
 	min-height: 17px;
 }
 
+.chart-controls {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
 .toggle {
 	display: inline-flex;
 	gap: 4px;
@@ -334,6 +341,11 @@ html.embed {
 	background: var(--cost);
 }
 
+/* What the house used: the consumption's colour from the dashboard */
+.chart.is-energy .column i {
+	background: #14b8d4;
+}
+
 .column i.earned {
 	border-radius: 0 0 4px 4px;
 	background: var(--earned);
@@ -381,6 +393,16 @@ td {
 	text-align: right;
 	border-top: 1px solid rgba(148, 163, 184, 0.12);
 	white-space: nowrap;
+}
+
+.date-short {
+	display: none;
+}
+
+.head-unit {
+	display: none;
+	font-weight: 600;
+	color: var(--soft);
 }
 
 thead th {
@@ -442,11 +464,6 @@ th:first-child {
 		display: none;
 	}
 
-	.embed .header {
-		top: 27px;
-		right: 26px;
-	}
-
 	.card {
 		padding: 16px;
 		margin-bottom: 14px;
@@ -457,8 +474,35 @@ th:first-child {
 		padding-left: 40px;
 	}
 
+	/* The readout on its own line, and both choices under it side by side */
+	.chart-head {
+		flex-wrap: wrap;
+	}
+
+	.chart-controls {
+		justify-content: flex-start;
+	}
+
 	.numbers table {
 		font-size: 12px;
+	}
+
+	/* Five columns on a phone: the units go up into the headings */
+	.numbers .unit {
+		display: none;
+	}
+
+	.numbers .head-unit {
+		display: block;
+		font-size: 11px;
+	}
+
+	.numbers .date-long {
+		display: none;
+	}
+
+	.numbers .date-short {
+		display: inline;
 	}
 }
 

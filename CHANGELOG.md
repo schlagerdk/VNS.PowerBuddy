@@ -2,6 +2,22 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.37 (unreleased)
+
+### Added
+- Statistics: a kr/kWh choice over the chart shows what the house used each day or month instead of the bill, the
+  readout says how much was used a day (or month) on average, and the table has a column for it. On a phone the units
+  go up into the table's headings and the date is shorter, so the five columns fit.
+
+### Changed
+- `?pbMode=flow`: the price stands in the corner as a chip in the colour of its level, with the level in short words
+  (Lav pris, Høj pris) when there is room. Before, it looked like stray text.
+- In a frame (`?pbMode=embed`) the statistics' home and menu buttons stand where the dashboard has its buttons: on
+  their own row above the cards, and on a narrow frame in the first card's corner. The layout no longer jumps when
+  you switch between the two pages.
+- In a frame the statistics' chart takes the height the frame has left (between 160 and 360 px), so the page fits
+  without a scrollbar where there is room.
+
 ## 1.0.36 (2026-12-22)
 
 ### Added
