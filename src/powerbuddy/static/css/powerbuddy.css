@@ -602,6 +602,10 @@
 			display: block;
 		}
 
+		.pb-settings-toggle small[hidden] {
+			display: none;
+		}
+
 		.pb-settings-toggle strong {
 			font-size: 13px;
 		}

@@ -837,6 +837,11 @@ async def lifespan(_: FastAPI):
     saved_price_with_fees = AppSettingsRepository.get_bool("show_price_with_fees")
     if saved_price_with_fees is not None:
         settings.show_price_with_fees = saved_price_with_fees
+    saved_electric_heating = AppSettingsRepository.get_bool("electric_heating")
+    if saved_electric_heating is not None:
+        settings.tariff_electric_heating = saved_electric_heating
+    # The planner prices with the elafgift paid now, which follows what was bought this year
+    await asyncio.to_thread(stats.store_year_import)
     PriceRepository.clean_stale_dummy_prices()
     _restore_battery_capacity()
     await _discover_battery_capacity()
@@ -1638,6 +1643,17 @@ async def _save_charger_setup(payload: dict[str, Any]) -> None:
     logger.info("Wattpilot %s from dashboard settings", "set up" if host else "removed")
 
 
+def _electric_heating_status(action: str) -> dict[str, object]:
+    """Whether the reduced elafgift for electric heating is on, and how far this year's purchases are from it."""
+    return {
+        "ok": True,
+        "action": action,
+        "enabled": settings.tariff_electric_heating,
+        "bought_kwh": round(tariff_service.year_import_kwh(), 1),
+        "threshold_kwh": float(settings.tariff_electric_heating_threshold_kwh),
+    }
+
+
 @app.post("/dashboard/settings/action", tags=["system"], summary="Run a manual dashboard maintenance action")
 @app.post("/powerbuddy/settings/action", tags=["system"], summary="Run a manual dashboard maintenance action via proxy")
 async def dashboard_settings_action(request: Request) -> dict[str, object]:
@@ -1705,6 +1721,16 @@ async def dashboard_settings_action(request: Request) -> dict[str, object]:
         settings.show_price_with_fees = enabled
         logger.info("Dashboard prices shown %s transport and fees", "with" if enabled else "without")
         return {"ok": True, "action": action, "enabled": settings.show_price_with_fees}
+    if action == "electric-heating-status":
+        return _electric_heating_status(action)
+    if action == "set-electric-heating":
+        enabled = payload.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HTTPException(status_code=400, detail="enabled must be a boolean")
+        AppSettingsRepository.set_bool("electric_heating", enabled)
+        settings.tariff_electric_heating = enabled
+        logger.info("Electric heating (reduced elafgift over the year's threshold) %s", "on" if enabled else "off")
+        return _electric_heating_status(action)
     if action == "fetch-prices":
         if not claude_configured():
             count = await scheduler.manual_fetch_prices()
@@ -2382,7 +2408,7 @@ async def get_tariff() -> TariffOut:
     """Returns the 24-hour tariff breakdown (network + state fees) for today."""
     network = await tariff_service.get_network_tariff_24h()
     energinet = settings.tariff_energinet_ore
-    elafgift = settings.tariff_elafgift_ore
+    elafgift = tariff_service.elafgift_ore()
     vat = settings.tariff_vat_factor
     total = tariff_service.total_tariff_ore_24h(network)
 

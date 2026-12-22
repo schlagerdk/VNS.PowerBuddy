@@ -1543,6 +1543,8 @@
 			const settingsActions = Array.from(document.querySelectorAll('[data-settings-action]'));
 			const dummyPricesToggle = document.getElementById('pbDummyPricesToggle');
 			const priceFeesToggle = document.getElementById('pbPriceFeesToggle');
+			const electricHeatingToggle = document.getElementById('pbElectricHeatingToggle');
+			const electricHeatingYear = document.getElementById('pbElectricHeatingYear');
 			const languageFlags = Array.from(document.querySelectorAll('.pb-language-flag'));
 			const claudeForm = document.getElementById('pbClaudeForm');
 			const claudeKeyInput = document.getElementById('pbClaudeKey');
@@ -1832,6 +1834,7 @@
 				if (settingsStatus) settingsStatus.textContent = '';
 				loadDummyPriceSetting();
 				loadPriceFeesSetting();
+				loadElectricHeatingSetting();
 				loadLanguageSetting();
 				loadClaudeSetting();
 			}
@@ -1881,6 +1884,33 @@
 						: pbT('settings.loadFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
 				} finally {
 					priceFeesToggle.disabled = false;
+				}
+			}
+
+			// On, it says how far this year's purchases are from the limit
+			function renderElectricHeating(data) {
+				electricHeatingToggle.checked = Boolean(data.enabled);
+				if (!electricHeatingYear) return;
+				const locale = { DK: 'da-DK', EN: 'en-GB', DE: 'de-DE' }[String(window.PB_LANG || '').toUpperCase()] || 'da-DK';
+				const kwh = (value) => Math.round(Number(value) || 0).toLocaleString(locale);
+				electricHeatingYear.textContent = pbT('settings.electricHeating.year', {
+					bought: kwh(data.bought_kwh),
+					threshold: kwh(data.threshold_kwh),
+				});
+				electricHeatingYear.hidden = !data.enabled;
+			}
+
+			async function loadElectricHeatingSetting() {
+				if (!electricHeatingToggle || !isAuthorized) return;
+				electricHeatingToggle.disabled = true;
+				try {
+					renderElectricHeating(await postSettingsAction({ action: 'electric-heating-status' }));
+				} catch (error) {
+					if (settingsStatus) settingsStatus.textContent = error && error.message === 'unauthorized'
+						? pbT('common.sessionExpired')
+						: pbT('settings.loadFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
+				} finally {
+					electricHeatingToggle.disabled = false;
 				}
 			}
 
@@ -2330,6 +2360,26 @@
 					} catch (error) {
 						priceFeesToggle.checked = !enabled;
 						priceFeesToggle.disabled = false;
+						if (settingsStatus) settingsStatus.textContent = error && error.message === 'unauthorized'
+							? pbT('common.sessionExpired')
+							: pbT('settings.saveFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });
+					}
+				});
+			}
+
+			if (electricHeatingToggle) {
+				electricHeatingToggle.addEventListener('change', async () => {
+					if (!isAuthorized) return;
+					const enabled = electricHeatingToggle.checked;
+					electricHeatingToggle.disabled = true;
+					try {
+						renderElectricHeating(await postSettingsAction({ action: 'set-electric-heating', enabled }));
+						if (settingsStatus) settingsStatus.textContent = '';
+						// The chart is rendered on the server: reload to show the prices with the new tax.
+						window.setTimeout(() => window.location.reload(), 250);
+					} catch (error) {
+						electricHeatingToggle.checked = !enabled;
+						electricHeatingToggle.disabled = false;
 						if (settingsStatus) settingsStatus.textContent = error && error.message === 'unauthorized'
 							? pbT('common.sessionExpired')
 							: pbT('settings.saveFailed', { error: error && error.message ? error.message : pbT('common.unknownError') });

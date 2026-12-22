@@ -620,6 +620,23 @@ class Settings(BaseSettings):
         default=0.8,
         alias="POWERBUDDY_TARIFF_ELAFGIFT_ORE",
     )
+    # A home heated with electricity (registered for it at the grid company) pays a reduced
+    # elafgift on what it buys over the threshold in a calendar year. The dashboard's settings
+    # can turn it on and off; the threshold and the reduced rate (øre, excl. VAT) come from here.
+    tariff_electric_heating: bool = Field(
+        default=False,
+        alias="POWERBUDDY_TARIFF_ELECTRIC_HEATING",
+    )
+    tariff_electric_heating_threshold_kwh: float = Field(
+        default=4000.0,
+        ge=0,
+        alias="POWERBUDDY_TARIFF_ELECTRIC_HEATING_THRESHOLD_KWH",
+    )
+    tariff_electric_heating_elafgift_ore: float = Field(
+        default=0.8,
+        ge=0,
+        alias="POWERBUDDY_TARIFF_ELECTRIC_HEATING_ELAFGIFT_ORE",
+    )
     # VAT factor applied on top of all components for display purposes (not optimisation)
     tariff_vat_factor: float = Field(
         default=1.25,

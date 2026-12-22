@@ -2,7 +2,8 @@
 
 Every hour is integrated from the power snapshots and kept in `stats_hours` with the price it had, so a later change
 of tariff, tax or supplier markup does not change what is already paid. Prices follow the one price model
-(`tariff_service.total_tariff_ore_24h`).
+(`tariff_service.total_tariff_ore_24h`). With electric heating, each hour's elafgift follows what was bought earlier in
+the same calendar year, and the year so far is what the planner prices with.
 """
 from __future__ import annotations
 
@@ -113,6 +114,39 @@ def _local(hour_utc: datetime) -> datetime:
 	return hour_utc.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(settings.timezone)).replace(tzinfo=None)
 
 
+def _year_start(year: int) -> datetime:
+	"""New Year's midnight in local time, as UTC without a zone."""
+	start = datetime(year, 1, 1, tzinfo=ZoneInfo(settings.timezone))
+	return start.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _bought_before(session, hours: dict[datetime, datetime]) -> dict[datetime, float]:
+	"""For each of these hours (UTC to local), what was bought earlier in its calendar year."""
+	before: dict[datetime, float] = {}
+	for year in sorted({local.year for local in hours.values()}):
+		wanted = {hour for hour, local in hours.items() if local.year == year}
+		bought = 0.0
+		for hour, kwh in session.execute(
+			select(StatsHour.hour, StatsHour.import_kwh)
+			.where(StatsHour.hour >= _year_start(year), StatsHour.hour <= max(wanted))
+			.order_by(StatsHour.hour.asc())
+		):
+			if hour in wanted:
+				before[hour] = bought
+			bought += kwh or 0.0
+	return before
+
+
+def store_year_import() -> None:
+	"""Tell the price model what was bought so far this year."""
+	year = datetime.now(ZoneInfo(settings.timezone)).year
+	with SessionLocal() as session:
+		bought = session.execute(
+			select(func.coalesce(func.sum(StatsHour.import_kwh), 0.0)).where(StatsHour.hour >= _year_start(year))
+		).scalar_one()
+	tariff_service.set_year_import_kwh(year, float(bought))
+
+
 def _store_energy() -> None:
 	"""Bring `stats_hours` up to the newest snapshot. The last stored hour was not over, so it is counted again."""
 	with SessionLocal() as session:
@@ -162,13 +196,15 @@ def _store_prices(periods: list[NetworkTariffPeriod]) -> None:
 				)
 			)
 		}
-		totals = [(period, tariff_service.total_tariff_ore_24h(period.hourly_ore)) for period in periods]
+		before = _bought_before(session, local_hours) if settings.tariff_electric_heating else None
 		for row in rows:
 			local = local_hours[row.hour]
-			tariff = next((total for period, total in totals if period.covers(local.date())), None)
-			if local not in spot or tariff is None:
+			period = next((period for period in periods if period.covers(local.date())), None)
+			if local not in spot or period is None:
 				continue
-			row.import_price_ore = (spot[local] + tariff[local.hour]) * float(settings.tariff_vat_factor)
+			elafgift = tariff_service.elafgift_ore(before[row.hour], row.import_kwh) if before is not None else None
+			tariff = tariff_service.total_tariff_ore_24h([period.hourly_ore[local.hour]], elafgift)[0]
+			row.import_price_ore = (spot[local] + tariff) * float(settings.tariff_vat_factor)
 			row.export_price_ore = export_price_ore(spot[local])
 		session.commit()
 
@@ -176,6 +212,7 @@ def _store_prices(periods: list[NetworkTariffPeriod]) -> None:
 async def refresh() -> None:
 	async with _refresh_lock:
 		await asyncio.to_thread(_store_energy)
+		await asyncio.to_thread(store_year_import)
 		periods = await tariff_service.get_network_tariff_periods()
 		if periods:
 			await asyncio.to_thread(_store_prices, periods)

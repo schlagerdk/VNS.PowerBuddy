@@ -2,6 +2,16 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.38 (unreleased)
+
+### Added
+- Electric heating: a switch in the settings gives the reduced elafgift on what is bought over 4,000 kWh in a
+  calendar year, and says how much has been bought so far this year. The planner, the chart and `/tariff` use the
+  rate paid now; in the statistics each hour gets the rate it had (an hour that crosses the limit pays both in
+  proportion). The limit and the reduced rate are `POWERBUDDY_TARIFF_ELECTRIC_HEATING_THRESHOLD_KWH` (4000) and
+  `POWERBUDDY_TARIFF_ELECTRIC_HEATING_ELAFGIFT_ORE` (0.8). While the elafgift is 0.8 øre for everyone (2026 and
+  2027) it changes nothing.
+
 ## 1.0.37 (2026-12-22)
 
 ### Added

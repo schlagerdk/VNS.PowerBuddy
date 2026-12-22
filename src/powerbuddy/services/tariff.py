@@ -6,7 +6,8 @@ can optimise on total cost (spot + network + state taxes).
 Tariff layers (all in øre/kWh, excluding VAT):
   1. Network tariff      — time-varying, fetched fresh from DatahubPricelist
   2. Energinet systemtarif — flat, configured via POWERBUDDY_TARIFF_ENERGINET_ORE
-  3. Elafgift (state tax) — flat, configured via POWERBUDDY_TARIFF_ELAFGIFT_ORE
+  3. Elafgift (state tax) — flat, configured via POWERBUDDY_TARIFF_ELAFGIFT_ORE; with electric
+     heating, what is bought over the year's threshold pays the reduced rate
 
 VAT (25 %) is applied on top for display purposes only; the optimizer works with
 pre-VAT values because VAT is proportional and does not change hour ranking.
@@ -17,9 +18,10 @@ import asyncio
 import json
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 import time
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -77,6 +79,8 @@ class TariffService:
         self._periods_retry_at = 0.0
         self._periods_lock = asyncio.Lock()
         self._manual_network_override: list[float] | None = None
+        # What was bought so far this calendar year (year, kWh), from the statistics
+        self._year_import: tuple[int, float] = (0, 0.0)
         self._state_path = Path("./data/tariff_overrides.json")
         self._load_persisted_overrides()
 
@@ -192,17 +196,43 @@ class TariffService:
         self._manual_network_override = None
         self._save_persisted_overrides()
 
-    def total_tariff_ore_24h(self, network_tariff: list[float]) -> list[float]:
+    def set_year_import_kwh(self, year: int, kwh: float) -> None:
+        self._year_import = (int(year), float(kwh))
+
+    def year_import_kwh(self) -> float:
+        """What was bought so far this calendar year, as the statistics last counted it."""
+        year, kwh = self._year_import
+        return kwh if year == datetime.now(ZoneInfo(settings.timezone)).year else 0.0
+
+    def elafgift_ore(self, bought_before_kwh: float | None = None, kwh: float = 0.0) -> float:
+        """
+        The elafgift per kWh (øre, excl. VAT) for kWh bought when bought_before_kwh were bought
+        earlier in the year (default: so far this year). With electric heating what is over the
+        threshold pays the reduced rate; kWh that cross it pay the two rates in proportion.
+        """
+        full = float(settings.tariff_elafgift_ore)
+        if not settings.tariff_electric_heating:
+            return full
+        reduced = min(full, float(settings.tariff_electric_heating_elafgift_ore))
+        before = self.year_import_kwh() if bought_before_kwh is None else max(0.0, bought_before_kwh)
+        under = max(0.0, float(settings.tariff_electric_heating_threshold_kwh) - before)
+        if kwh <= 0.0:
+            return full if under > 0.0 else reduced
+        full_kwh = min(kwh, under)
+        return (full_kwh * full + (kwh - full_kwh) * reduced) / kwh
+
+    def total_tariff_ore_24h(self, network_tariff: list[float], elafgift_ore: float | None = None) -> list[float]:
         """
         Everything paid per imported kWh on top of spot, excl. VAT: hourly network
-        tariff + Energinet + elafgift + supplier markup.
+        tariff + Energinet + elafgift + supplier markup. The elafgift is the one paid now
+        unless another is given.
 
         This is the single price model: the planner optimises (spot + this) * VAT and
         the dashboard shows the same number.
         """
         flat = (
             settings.tariff_energinet_ore
-            + settings.tariff_elafgift_ore
+            + (self.elafgift_ore() if elafgift_ore is None else elafgift_ore)
             + max(0.0, float(settings.price_supplier_markup_ore))
         )
         return [n + flat for n in network_tariff]

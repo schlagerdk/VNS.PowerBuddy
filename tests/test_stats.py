@@ -51,6 +51,8 @@ def database(monkeypatch, tmp_path):
 		]
 
 	monkeypatch.setattr(tariff_service, "get_network_tariff_periods", periods)
+	# The statistics tell the shared price model what was bought this year
+	monkeypatch.setattr(tariff_service, "_year_import", tariff_service._year_import)
 	return session
 
 
@@ -140,6 +142,65 @@ def test_an_hour_keeps_its_price_and_takes_the_tariff_of_its_day(database, monke
 	assert [month["paid_price_kr"] for month in first] == [1.25, 1.875]
 	monkeypatch.setattr(settings, "tariff_elafgift_ore", 72.7)
 	assert asyncio.run(stats.month_report("2026-09"))["months"] == first
+
+
+def _electric_heating(monkeypatch, threshold_kwh: float) -> None:
+	monkeypatch.setattr(settings, "tariff_electric_heating", True)
+	monkeypatch.setattr(settings, "tariff_electric_heating_threshold_kwh", threshold_kwh)
+	monkeypatch.setattr(settings, "tariff_electric_heating_elafgift_ore", 0.8)
+	monkeypatch.setattr(settings, "tariff_elafgift_ore", 72.7)
+
+
+def test_with_electric_heating_what_is_bought_over_the_threshold_pays_the_reduced_tax(database, monkeypatch):
+	_electric_heating(monkeypatch, 1.5)
+	# Three hours of 1 kWh: the second crosses the threshold halfway
+	_store(
+		database,
+		_every_five_minutes(NOON, 3, grid_w=1000.0, load_w=1000.0, pv_w=0.0),
+		{datetime(2026, 7, 1, 14 + hour): 50.0 for hour in range(3)},
+	)
+	asyncio.run(stats.month_report())
+	with database() as session:
+		prices = [session.get(StatsHour, NOON + timedelta(hours=hour)).import_price_ore for hour in range(3)]
+	# spot 50 + network 30 + Energinet 10 + markup 9, and the tax, with VAT
+	assert prices == pytest.approx([(99 + 72.7) * 1.25, (99 + (72.7 + 0.8) / 2) * 1.25, (99 + 0.8) * 1.25])
+
+
+def test_the_threshold_starts_over_on_new_year(database, monkeypatch):
+	_electric_heating(monkeypatch, 1.5)
+	# 2 kWh on New Year's Eve (local time), then 1 kWh after midnight
+	start = datetime(2026, 12, 31, 21)
+	_store(
+		database,
+		_every_five_minutes(start, 3, grid_w=1000.0, load_w=1000.0, pv_w=0.0),
+		{datetime(2026, 12, 31, 22): 50.0, datetime(2026, 12, 31, 23): 50.0, datetime(2027, 1, 1): 50.0},
+	)
+	periods = [NetworkTariffPeriod(date(2026, 10, 1), date(2028, 1, 1), [80.0] * 24)]
+
+	async def both_years():
+		return periods
+
+	monkeypatch.setattr(tariff_service, "get_network_tariff_periods", both_years)
+	asyncio.run(stats.month_report())
+	with database() as session:
+		new_year = session.get(StatsHour, datetime(2026, 12, 31, 23)).import_price_ore
+	assert new_year == pytest.approx((149 + 72.7) * 1.25)
+
+
+def test_the_planner_prices_with_the_tax_paid_now(monkeypatch):
+	_electric_heating(monkeypatch, 4000.0)
+	monkeypatch.setattr(settings, "tariff_energinet_ore", 10.0)
+	monkeypatch.setattr(settings, "price_supplier_markup_ore", 9.0)
+	monkeypatch.setattr(tariff_service, "_year_import", (0, 0.0))
+	year = datetime.now().year
+	assert tariff_service.total_tariff_ore_24h([30.0])[0] == pytest.approx(49 + 72.7)
+	tariff_service.set_year_import_kwh(year, 4200.0)
+	assert tariff_service.total_tariff_ore_24h([30.0])[0] == pytest.approx(49 + 0.8)
+	# Last year's purchases do not count
+	tariff_service.set_year_import_kwh(year - 1, 4200.0)
+	assert tariff_service.elafgift_ore() == 72.7
+	monkeypatch.setattr(settings, "tariff_electric_heating", False)
+	assert tariff_service.elafgift_ore(5000.0, 1.0) == 72.7
 
 
 def test_new_samples_are_added_to_the_hour_that_was_not_over(database):
