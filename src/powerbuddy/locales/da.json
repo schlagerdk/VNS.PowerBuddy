@@ -270,6 +270,7 @@
   "charger.allow": "Ophæv spærring",
   "charger.allowHelp": "Laderen følger sine egne regler igen",
   "charger.setup": "Opsæt",
+  "charger.login": "Log ind for at styre",
   "charger.when": "Hvornår",
   "charger.once": "Planlæg",
   "charger.now": "Lad nu",

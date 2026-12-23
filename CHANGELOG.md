@@ -2,6 +2,16 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.40 (unreleased)
+
+### Changed
+- A login follows the browser and no longer its address, so a phone stays logged in when it goes from Wi-Fi to mobile
+  data. It still ends after `POWERBUDDY_DASHBOARD_SESSION_TTL_SECONDS` (24 hours).
+
+### Fixed
+- The charger's card says "Log in to control" when the visitor is not logged in, and opens the login and then the
+  charger's dialog. Before, its button was just gone, as when a phone left the home network.
+
 ## 1.0.39 (2026-12-23)
 
 ### Changed

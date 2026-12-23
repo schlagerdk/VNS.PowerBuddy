@@ -4529,6 +4529,22 @@
 			text-overflow: ellipsis;
 		}
 
+		/* Instead of the meta line where the card has no buttons, so the card is no taller */
+		.pb-charger-login-hint {
+			display: none;
+		}
+
+		@media (max-width: 900px), (min-width: 1200px) {
+			.pb-charger.is-locked .pb-charger-meta {
+				display: none;
+			}
+
+			.pb-charger.is-locked .pb-charger-login-hint {
+				display: block;
+				color: #4ade80;
+			}
+		}
+
 		.pb-charger-actions {
 			display: flex;
 			gap: 8px;

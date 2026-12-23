@@ -58,10 +58,22 @@ def test_forged_forwarded_for_through_cloudflare_is_not_trusted(monkeypatch):
 	assert not main._dashboard_is_authorized(request)
 
 
-def test_session_follows_the_visitor_and_not_the_cloudflare_address(monkeypatch):
+def test_login_follows_the_phone_from_wifi_to_mobile_data(monkeypatch):
 	monkeypatch.setattr(settings, "dashboard_secret", "test-secret")
 	monkeypatch.setattr(settings, "dashboard_trusted_ips", "")
-	cookie = ("Cookie", f"{settings.dashboard_session_cookie}={main._dashboard_encode_token(VISITOR)}")
+	cookie = ("Cookie", f"{settings.dashboard_session_cookie}={main._dashboard_encode_token()}")
 
 	assert main._dashboard_is_authorized(_request("172.68.0.99", cookie, ("CF-Connecting-IP", VISITOR)))
-	assert not main._dashboard_is_authorized(_request("172.68.0.99", cookie, ("CF-Connecting-IP", "203.0.113.8")))
+	assert main._dashboard_is_authorized(_request("172.68.0.99", cookie, ("CF-Connecting-IP", "203.0.113.8")))
+	assert not main._dashboard_is_authorized(_request("172.68.0.99", ("CF-Connecting-IP", "203.0.113.8")))
+
+
+def test_changed_or_expired_login_is_refused(monkeypatch):
+	monkeypatch.setattr(settings, "dashboard_secret", "test-secret")
+	token = main._dashboard_encode_token()
+	assert main._dashboard_decode_token(token)
+	assert not main._dashboard_decode_token(("A" if token[0] != "A" else "B") + token[1:])
+
+	later = main.time.time() + settings.dashboard_session_ttl_seconds + 5
+	monkeypatch.setattr(main.time, "time", lambda: later)
+	assert not main._dashboard_decode_token(token)

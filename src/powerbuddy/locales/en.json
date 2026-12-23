@@ -270,6 +270,7 @@
   "charger.allow": "Allow charging",
   "charger.allowHelp": "The charger follows its own rules again",
   "charger.setup": "Set up",
+  "charger.login": "Log in to control",
   "charger.when": "When",
   "charger.once": "Plan",
   "charger.now": "Charge now",

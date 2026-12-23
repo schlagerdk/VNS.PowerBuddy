@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import re
+import secrets
 import shutil
 import time
 from logging.handlers import RotatingFileHandler
@@ -175,9 +176,9 @@ def _dashboard_is_password_valid(password: str) -> bool:
     return False
 
 
-def _dashboard_encode_token(ip: str) -> str:
+def _dashboard_encode_token() -> str:
     now_epoch = int(time.time())
-    payload = f"{now_epoch}:{ip}"
+    payload = f"{now_epoch}:{secrets.token_hex(8)}"
     secret = _dashboard_signing_secret()
     signature = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
     raw = f"{payload}|{signature}".encode("utf-8")
@@ -185,7 +186,8 @@ def _dashboard_encode_token(ip: str) -> str:
     return token
 
 
-def _dashboard_decode_token(token: str, ip: str) -> bool:
+def _dashboard_decode_token(token: str) -> bool:
+    """A login belongs to the browser, not to its address: a phone changes address between Wi-Fi and mobile data."""
     if not token:
         return False
 
@@ -197,12 +199,9 @@ def _dashboard_decode_token(token: str, ip: str) -> bool:
         padded = token + "=" * (-len(token) % 4)
         decoded = base64.urlsafe_b64decode(padded.encode("utf-8")).decode("utf-8")
         payload, signature = decoded.rsplit("|", 1)
-        issued_text, token_ip = payload.split(":", 1)
+        issued_text = payload.split(":", 1)[0]
         expected_sig = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(signature, expected_sig):
-            return False
-
-        if token_ip != ip:
             return False
 
         issued = int(issued_text)
@@ -748,18 +747,11 @@ def _dashboard_apply_plan_state(
 
 
 def _dashboard_is_authorized(request: Request) -> bool:
-    ip = visitor_ip(request)
-    if _dashboard_is_trusted_ip(ip):
-        return True
-
-    cookie_name = settings.dashboard_session_cookie
-    token = request.cookies.get(cookie_name, "")
-    return _dashboard_decode_token(token, ip)
+    return _dashboard_is_trusted_ip(visitor_ip(request)) or _dashboard_has_login_session(request)
 
 
 def _dashboard_has_login_session(request: Request) -> bool:
-    token = request.cookies.get(settings.dashboard_session_cookie, "")
-    return _dashboard_decode_token(token, visitor_ip(request))
+    return _dashboard_decode_token(request.cookies.get(settings.dashboard_session_cookie, ""))
 
 
 _BATTERY_CAPACITY_SETTING = "battery_capacity_kwh"
@@ -1081,9 +1073,8 @@ async def dashboard(request: Request, secret: str | None = None) -> Response:
     html = _dashboard_apply_auth_state(html, authorized=is_authorized, request=request)
 
     response = HTMLResponse(content=html)
-    ip = visitor_ip(request)
     if secret_is_valid:
-        token = _dashboard_encode_token(ip)
+        token = _dashboard_encode_token()
         response.set_cookie(
             key=settings.dashboard_session_cookie,
             value=token,
@@ -1327,8 +1318,7 @@ async def dashboard_auth_login(request: Request) -> JSONResponse:
     if not _dashboard_is_password_valid(submitted_password):
         raise HTTPException(status_code=401, detail="Invalid password")
 
-    ip = visitor_ip(request)
-    token = _dashboard_encode_token(ip)
+    token = _dashboard_encode_token()
     response = JSONResponse(
         {
             "ok": True,

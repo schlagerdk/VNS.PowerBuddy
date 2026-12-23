@@ -58,12 +58,14 @@
 					<div class="pb-charger-label">{{t:charger.title}}</div>
 					<div id="pbChargerState" class="pb-charger-state">–</div>
 					<div id="pbChargerMeta" class="pb-charger-meta"></div>
+					<div id="pbChargerLoginHint" class="pb-charger-meta pb-charger-login-hint" hidden>{{t:charger.login}}</div>
 					<div id="pbChargerPlan" class="pb-charger-plan" hidden></div>
 				</div>
 				<div class="pb-charger-actions">
 					<button id="pbChargerEnd" type="button" class="pb-charger-btn pb-charger-end is-stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-stop"></use></svg><span>{{t:charger.stop}}</span></button>
 					<button id="pbChargerOpen" type="button" class="pb-charger-btn is-start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-bolt"></use></svg><span>{{t:charger.open}}</span></button>
 					<button id="pbChargerSetup" type="button" class="pb-charger-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg><span>{{t:charger.setup}}</span></button>
+					<button id="pbChargerLogin" type="button" class="pb-charger-btn is-start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-unlock"></use></svg><span>{{t:charger.login}}</span></button>
 				</div>
 			</div>
 		</div>

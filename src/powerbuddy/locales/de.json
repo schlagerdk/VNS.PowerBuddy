@@ -270,6 +270,7 @@
   "charger.allow": "Sperre aufheben",
   "charger.allowHelp": "Die Wallbox folgt wieder ihren eigenen Regeln",
   "charger.setup": "Einrichten",
+  "charger.login": "Zum Steuern anmelden",
   "charger.when": "Wann",
   "charger.once": "Planen",
   "charger.now": "Jetzt laden",

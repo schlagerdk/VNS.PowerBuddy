@@ -1793,8 +1793,12 @@
 				}
 			}
 
-			function openLoginModal() {
+			// What is done after the login: the menu opens, unless something else asked for it
+			let afterLogin = null;
+
+			function openLoginModal(done) {
 				if (!headerLoginModal) return;
+				afterLogin = done || null;
 				headerLoginModal.classList.add('open');
 				headerLoginModal.setAttribute('aria-hidden', 'false');
 				document.body.classList.add('pb-modal-open');
@@ -2472,7 +2476,8 @@
 							setMenuState(true);
 							closeLoginModal();
 							if (window.pbRefresh) window.pbRefresh();
-							openMenuPanel();
+							if (afterLogin) afterLogin();
+							else openMenuPanel();
 							return;
 						}
 						if (headerLoginStatus) {
@@ -2488,6 +2493,7 @@
 				});
 			}
 
+			window.powerBuddyLogin = openLoginModal;
 			refreshAuthState();
 		})();
 
@@ -3197,10 +3203,19 @@
 					document.body.classList.add('pb-modal-open');
 					document.body.style.overflow = 'hidden';
 				} catch (error) {
-					el('pbChargerMeta').textContent = errorText(error);
+					// The phone has left the home network since the card was last updated
+					if (error.message === 'unauthorized') logIn();
+					else el('pbChargerMeta').textContent = errorText(error);
 				} finally {
 					button.disabled = false;
 				}
+			}
+
+			function logIn() {
+				window.powerBuddyLogin(async () => {
+					await pbLive.refresh();
+					if (!el('pbChargerOpen').hidden) openModal();
+				});
 			}
 
 			async function command(payload, button, showError) {
@@ -3267,7 +3282,13 @@
 				});
 				const needsSetup = canControl && (state === 'setup' || state === 'wrong_password');
 				el('pbChargerSetup').hidden = !needsSetup;
-				const actionable = canControl && (online || needsSetup) && !wide.matches;
+				// Whoever is not logged in sees why nothing can be pressed, and can log in from here
+				const locked = !canControl && !simulated && !pbEnergySimulation
+					&& (online || state === 'setup' || state === 'wrong_password');
+				el('pbChargerLogin').hidden = !locked;
+				el('pbChargerLoginHint').hidden = !locked;
+				card.classList.toggle('is-locked', locked);
+				const actionable = (locked || (canControl && (online || needsSetup))) && !wide.matches;
 				card.classList.toggle('is-actionable', actionable);
 				if (actionable) {
 					card.setAttribute('role', 'button');
@@ -3281,7 +3302,8 @@
 			if (card && modal && form) {
 				const openFromTile = () => {
 					if (!card.classList.contains('is-actionable')) return;
-					if (el('pbChargerSetup').hidden) openModal();
+					if (card.classList.contains('is-locked')) logIn();
+					else if (el('pbChargerSetup').hidden) openModal();
 					else openSettings();
 				};
 				card.addEventListener('click', (event) => {
@@ -3300,6 +3322,7 @@
 				});
 				el('pbChargerOpen').addEventListener('click', openModal);
 				el('pbChargerSetup').addEventListener('click', openSettings);
+				el('pbChargerLogin').addEventListener('click', logIn);
 				el('pbChargerModalClose').addEventListener('click', closeModal);
 				modal.addEventListener('click', (event) => {
 					if (event.target === modal) closeModal();
