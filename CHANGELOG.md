@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.40 (unreleased)
+## 1.0.40 (2026-12-23)
 
 ### Changed
 - A login follows the browser and no longer its address, so a phone stays logged in when it goes from Wi-Fi to mobile
