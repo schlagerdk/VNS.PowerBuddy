@@ -422,14 +422,63 @@
 			width: min(400px, calc(100vw - 24px));
 		}
 
+		.pb-login-modal-card .pb-log-modal-head {
+			gap: 12px;
+			padding: 18px 18px 0;
+			border-bottom: 0;
+			background: none;
+		}
+
+		.pb-login-chip {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			width: 42px;
+			height: 42px;
+			border: 1px solid rgba(74, 222, 128, 0.3);
+			border-radius: 12px;
+			background: rgba(74, 222, 128, 0.12);
+			color: #4ade80;
+			box-shadow: 0 0 18px rgba(74, 222, 128, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+		}
+
+		.pb-login-chip svg {
+			width: 21px;
+			height: 21px;
+		}
+
+		.pb-login-heading {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+
+		.pb-login-subtitle {
+			margin-top: 2px;
+			font-size: 12px;
+			line-height: 16px;
+			color: #94a3b8;
+		}
+
+		.pb-login-modal-card .pb-log-modal-close {
+			align-self: flex-start;
+		}
+
 		.pb-login-modal-card .pb-log-modal-body {
 			padding: 18px;
 			overflow-y: auto;
 			scrollbar-gutter: auto;
+			background: none;
 		}
 
 		.pb-login-modal-card .pb-log-status {
 			margin: 12px 0 0;
+			font-weight: 600;
+			text-align: center;
+		}
+
+		.pb-login-form.is-wrong + .pb-log-status {
+			color: #fca5a5;
 		}
 
 		.pb-login-modal-card .pb-log-status:empty {
@@ -2484,17 +2533,91 @@
 
 		.pb-login-form {
 			display: grid;
-			gap: 10px;
+			gap: 12px;
 		}
 
+		.pb-login-form .pb-login-submit {
+			min-height: 46px;
+			border-radius: 12px;
+		}
+
+		.pb-login-field {
+			position: relative;
+		}
+
+		.pb-login-field-icon {
+			position: absolute;
+			top: 50%;
+			left: 14px;
+			width: 18px;
+			height: 18px;
+			color: #64748b;
+			transform: translateY(-50%);
+			pointer-events: none;
+			transition: color 0.15s ease;
+		}
+
+		.pb-login-field:focus-within .pb-login-field-icon {
+			color: #4ade80;
+		}
+
+		/* 16px, or Safari on a phone zooms in on the field */
 		.pb-login-input {
 			width: 100%;
-			padding: 10px 12px;
-			border-radius: 10px;
-			border: 1px solid rgba(148, 163, 184, 0.4);
-			background: rgba(30, 41, 59, 0.9);
+			min-height: 46px;
+			padding: 10px 48px 10px 42px;
+			border: 1px solid rgba(148, 163, 184, 0.3);
+			border-radius: 12px;
+			outline: none;
+			background: rgba(2, 6, 23, 0.55);
 			color: #f8fafc;
-			font-size: 14px;
+			font-family: inherit;
+			font-size: 16px;
+			transition: border-color 0.15s ease;
+		}
+
+		.pb-login-input::placeholder {
+			color: #64748b;
+		}
+
+		.pb-login-input:focus {
+			border-color: rgba(74, 222, 128, 0.38);
+		}
+
+		.pb-login-form.is-wrong .pb-login-input {
+			border-color: rgba(248, 113, 113, 0.7);
+		}
+
+		.pb-login-form.is-wrong .pb-login-field-icon {
+			color: #f87171;
+		}
+
+		.pb-login-reveal {
+			position: absolute;
+			top: 50%;
+			right: 5px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 38px;
+			height: 38px;
+			border: 0;
+			border-radius: 9px;
+			background: none;
+			color: #94a3b8;
+			transform: translateY(-50%);
+			cursor: pointer;
+		}
+
+		.pb-login-reveal:hover,
+		.pb-login-reveal:focus-visible {
+			background: rgba(148, 163, 184, 0.12);
+			color: #e2e8f0;
+		}
+
+		.pb-login-reveal svg {
+			width: 19px;
+			height: 19px;
 		}
 
 		.pb-login-submit {

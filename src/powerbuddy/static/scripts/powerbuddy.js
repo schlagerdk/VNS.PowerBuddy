@@ -1,3 +1,10 @@
+		// At once, as a phone only opens its keyboard while the press is handled; again if the dialog was not shown yet
+		function pbFocusPassword(input) {
+			if (!input) return;
+			input.focus();
+			if (document.activeElement !== input) window.setTimeout(() => input.focus(), 0);
+		}
+
 		(function () {
 			// Stretch each flag's dashed line from the flag down to the top of its bar.
 			const wrappers = Array.from(document.querySelectorAll('.bar-wrapper')).filter((w) => w.querySelector('.bar-flag-line'));
@@ -723,12 +730,7 @@
 				modal.setAttribute('aria-hidden', 'false');
 				updateBodyScrollLock();
 				setStatus(pbT(command === 'pause' ? 'control.loginPause' : 'control.loginStart'), false);
-				if (loginPassword) {
-					window.setTimeout(() => {
-						loginPassword.focus();
-						loginPassword.select();
-					}, 0);
-				}
+				pbFocusPassword(loginPassword);
 			}
 
 			async function executePowerBuddyControl(command) {
@@ -781,6 +783,8 @@
 
 			async function requestControl(command) {
 				const normalized = (command || '').toLowerCase();
+				const askedFirst = lastAuthorized === false;
+				if (askedFirst) openControlLoginModal(normalized);
 
 				let authorized = false;
 				try {
@@ -789,7 +793,11 @@
 					authorized = false;
 				}
 
-				if (!authorized) {
+				if (askedFirst) {
+					// Logged in after all, as when the phone is home again: go on, unless the dialog is closed or used
+					if (!authorized || modalMode !== 'control-login' || loginSubmit.disabled) return;
+					closeModal();
+				} else if (!authorized) {
 					openControlLoginModal(normalized);
 					return;
 				}
@@ -1165,18 +1173,18 @@
 			function showLoginPanel() {
 				if (loginPanel) loginPanel.style.display = '';
 				if (editorPanel) editorPanel.style.display = 'none';
-				if (loginPassword) {
-					window.setTimeout(() => {
-						loginPassword.focus();
-						loginPassword.select();
-					}, 0);
-				}
+				pbFocusPassword(loginPassword);
 			}
 
 			function showEditorPanel() {
 				if (loginPanel) loginPanel.style.display = 'none';
 				if (editorPanel) editorPanel.style.display = '';
 			}
+
+			// What the server last said. When it is no, the login is shown while the press is handled and not after the
+			// server has answered: an iPhone gives a field the focus and opens the keyboard only then
+			let lastAuthorized = null;
+			pbLive.on((data) => { lastAuthorized = data.charger_can_control === true; });
 
 			async function requestAuthStatus() {
 				const res = await fetch('?action=planning-auth-status', { cache: 'no-store' });
@@ -1185,11 +1193,16 @@
 				if (data && typeof window.powerBuddyApplyBatteryLinkTarget === 'function') {
 					window.powerBuddyApplyBatteryLinkTarget(data.battery_link || '');
 				}
-				return !!(data && data.authorized);
+				lastAuthorized = !!(data && data.authorized);
+				return lastAuthorized;
 			}
 
 			async function refreshAuthPanel() {
 				setStatus('', false);
+				if (lastAuthorized === false) {
+					showLoginPanel();
+					setStatus(pbT('action.hintLogin'), false);
+				}
 				try {
 					const authorized = await requestAuthStatus();
 					if (authorized) {
@@ -1436,6 +1449,7 @@
 								window.powerBuddyApplyBatteryLinkTarget(data.battery_link || '');
 							}
 							loginPassword.value = '';
+							lastAuthorized = true;
 							if (modalMode === 'control-login' && pendingControlCommand) {
 								const commandToRun = pendingControlCommand;
 								closeModal();
@@ -1802,12 +1816,7 @@
 				headerLoginModal.classList.add('open');
 				headerLoginModal.setAttribute('aria-hidden', 'false');
 				document.body.classList.add('pb-modal-open');
-				if (headerLoginPassword) {
-					window.setTimeout(() => {
-						headerLoginPassword.focus();
-						headerLoginPassword.select();
-					}, 0);
-				}
+				pbFocusPassword(headerLoginPassword);
 			}
 
 			function closeLoginModal() {
@@ -1817,11 +1826,11 @@
 				if (!document.querySelector('.pb-log-modal.open, .pb-action-modal.open')) {
 					document.body.classList.remove('pb-modal-open');
 				}
-				if (headerLoginStatus) {
-					headerLoginStatus.textContent = '';
-				}
+				showLoginError('');
 				if (headerLoginPassword) {
 					headerLoginPassword.value = '';
+					const reveal = headerLoginModal.querySelector('.pb-login-reveal');
+					if (reveal) setPasswordShown(reveal, false);
 				}
 			}
 
@@ -2454,10 +2463,11 @@
 					if (!headerLoginPassword || !headerLoginSubmit) return;
 					const password = headerLoginPassword.value.trim();
 					if (!password) {
-						if (headerLoginStatus) headerLoginStatus.textContent = pbT('login.enterPassword');
+						showLoginError(pbT('login.enterPassword'));
 						return;
 					}
 					headerLoginSubmit.disabled = true;
+					showLoginError('');
 					if (headerLoginStatus) headerLoginStatus.textContent = pbT('login.progress');
 					const body = new URLSearchParams();
 					body.set('password', password);
@@ -2480,18 +2490,37 @@
 							else openMenuPanel();
 							return;
 						}
-						if (headerLoginStatus) {
-							headerLoginStatus.textContent = res.status === 401
-								? pbT('login.wrongPassword')
-								: pbT('login.failedRetry');
-						}
+						showLoginError(pbT(res.status === 401 ? 'login.wrongPassword' : 'login.failedRetry'));
 					} catch (_) {
-						if (headerLoginStatus) headerLoginStatus.textContent = pbT('login.errorRetry');
+						showLoginError(pbT('login.errorRetry'));
 					} finally {
 						headerLoginSubmit.disabled = false;
 					}
 				});
 			}
+
+			function setPasswordShown(button, shown) {
+				const label = pbT(shown ? 'login.hide' : 'login.show');
+				button.parentElement.querySelector('input').type = shown ? 'text' : 'password';
+				button.setAttribute('aria-pressed', String(shown));
+				button.setAttribute('aria-label', label);
+				button.title = label;
+				button.querySelector('use').setAttribute('href', shown ? '#pb-i-eye-off' : '#pb-i-eye');
+			}
+
+			document.querySelectorAll('.pb-login-reveal').forEach((button) => {
+				button.addEventListener('click', () => setPasswordShown(button, button.getAttribute('aria-pressed') !== 'true'));
+				// Never sent or left behind in plain text
+				button.closest('form').addEventListener('submit', () => setPasswordShown(button, false));
+			});
+
+			// A wrong password marks the field until it is changed
+			function showLoginError(text) {
+				if (headerLoginStatus) headerLoginStatus.textContent = text;
+				if (headerLoginForm) headerLoginForm.classList.toggle('is-wrong', text !== '');
+			}
+
+			if (headerLoginPassword) headerLoginPassword.addEventListener('input', () => showLoginError(''));
 
 			window.powerBuddyLogin = openLoginModal;
 			refreshAuthState();

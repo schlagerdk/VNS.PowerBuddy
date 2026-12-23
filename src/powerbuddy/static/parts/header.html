@@ -63,13 +63,21 @@
 			<div id="pbHeaderLoginModal" class="pb-log-modal" aria-hidden="true">
 				<div class="pb-log-modal-card pb-login-modal-card" role="dialog" aria-modal="true" aria-labelledby="pbHeaderLoginTitle">
 					<div class="pb-log-modal-head">
-						<div id="pbHeaderLoginTitle" class="pb-log-modal-title">{{t:login.title}}</div>
+						<span class="pb-login-chip" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pb-i-lock"></use></svg></span>
+						<div class="pb-login-heading">
+							<div id="pbHeaderLoginTitle" class="pb-log-modal-title">{{t:login.title}}</div>
+							<div class="pb-login-subtitle">{{t:login.subtitle}}</div>
+						</div>
 						<button id="pbHeaderLoginClose" type="button" class="pb-log-modal-close" aria-label="{{t:login.close}}">&times;</button>
 					</div>
 					<div class="pb-log-modal-body">
 						<form id="pbHeaderLoginForm" class="pb-login-form">
-							<input id="pbHeaderLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" required />
-							<button id="pbHeaderLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg>{{t:login.submit}}</button>
+							<div class="pb-login-field">
+								<svg class="pb-login-field-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-key"></use></svg>
+								<input id="pbHeaderLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" aria-label="{{t:login.password}}" required />
+								<button type="button" class="pb-login-reveal" aria-pressed="false" title="{{t:login.show}}" aria-label="{{t:login.show}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-eye"></use></svg></button>
+							</div>
+							<button id="pbHeaderLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-unlock"></use></svg>{{t:login.submit}}</button>
 						</form>
 						<div id="pbHeaderLoginStatus" class="pb-log-status" aria-live="polite"></div>
 					</div>

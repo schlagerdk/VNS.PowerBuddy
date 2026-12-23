@@ -2,6 +2,16 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.41 (unreleased)
+
+### Changed
+- The login dialog has a new look: it says what the login is for, the password can be shown, and a wrong password
+  marks the field. The login in the plan's dialog has the same field. The field has
+  the focus when the dialog opens.
+
+### Fixed
+- On an iPhone the password field has the focus also when the login comes from a press on an hour or on Pause.
+
 ## 1.0.40 (2026-12-23)
 
 ### Changed

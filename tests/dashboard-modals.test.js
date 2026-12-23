@@ -247,3 +247,24 @@ test('Escape closes the open log, settings or login dialog, but not one under an
 	ui.document.dispatch('keydown', { key: 'Escape' });
 	assert.equal(ui.settings.classList.contains('open'), true);
 });
+
+test('a press on an hour gives the password field the focus before the server answers', async () => {
+	const from = source.indexOf('async function refreshAuthPanel(');
+	const body = source.slice(from, source.indexOf('function openModal(', from));
+	const run = (lastAuthorized) => {
+		const context = {
+			lastAuthorized,
+			shown: 0,
+			setStatus: () => {},
+			pbT: (key) => key,
+			showEditorPanel: () => {},
+			requestAuthStatus: () => new Promise(() => {}),
+		};
+		context.showLoginPanel = () => { context.shown += 1; };
+		vm.runInNewContext(`${body}\nrefreshAuthPanel();`, context);
+		return context.shown;
+	};
+	assert.equal(run(false), 1);
+	assert.equal(run(true), 0);
+	assert.equal(run(null), 0);
+});

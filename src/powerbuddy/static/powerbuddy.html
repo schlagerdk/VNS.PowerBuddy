@@ -505,8 +505,12 @@
 
 				<div id="pbActionLoginPanel">
 					<form id="pbActionLoginForm" class="pb-login-form">
-						<input id="pbActionLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" required />
-						<button id="pbActionLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-lock"></use></svg>{{t:login.submit}}</button>
+						<div class="pb-login-field">
+							<svg class="pb-login-field-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-key"></use></svg>
+							<input id="pbActionLoginPassword" class="pb-login-input" type="password" name="txtLogin" autocomplete="current-password" placeholder="{{t:login.password}}" aria-label="{{t:login.password}}" required />
+							<button type="button" class="pb-login-reveal" aria-pressed="false" title="{{t:login.show}}" aria-label="{{t:login.show}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-eye"></use></svg></button>
+						</div>
+						<button id="pbActionLoginSubmit" type="submit" class="pb-login-submit"><svg class="pb-login-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pb-i-unlock"></use></svg>{{t:login.submit}}</button>
 					</form>
 				</div>
 
