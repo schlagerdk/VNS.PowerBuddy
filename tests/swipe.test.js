@@ -9,11 +9,13 @@ const source = fs.readFileSync(path.join(__dirname, '../src/powerbuddy/static/sc
 // Swipes a card through the points, 100 ms apart, and returns the changes it asked for
 async function swipe(points, allowed = () => true) {
 	const listeners = {};
+	const styles = [];
+	// The card itself never moves: only the numbers on it change, as with the arrows
 	const element = {
 		offsetWidth: 360,
-		style: {},
+		style: new Proxy({}, { set: (target, key, value) => { styles.push(key); target[key] = value; return true; } }),
 		addEventListener: (type, listener) => { listeners[type] = listener; },
-		animate: () => ({ finished: Promise.resolve() }),
+		animate: () => { styles.push('animate'); return { finished: Promise.resolve() }; },
 	};
 	const window = { innerWidth: 390, matchMedia: () => ({ matches: false }) };
 	vm.runInNewContext(source, { window });
@@ -25,7 +27,7 @@ async function swipe(points, allowed = () => true) {
 	points.forEach((point, index) => listeners[index ? 'touchmove' : 'touchstart'](event(point, index)));
 	listeners.touchend({ touches: [], timeStamp: points.length * 100 });
 	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(element.style.transform || '', '');
+	assert.deepEqual(styles, []);
 	return changes;
 }
 
