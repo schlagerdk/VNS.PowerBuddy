@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.41 (unreleased)
+## 1.0.41 (2026-12-23)
 
 ### Changed
 - The login dialog has a new look: it says what the login is for, the password can be shown, and a wrong password
