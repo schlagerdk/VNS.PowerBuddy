@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.39 (unreleased)
+## 1.0.39 (2026-12-23)
 
 ### Changed
 - A swipe on the statistics' top card changes the month as the arrows do: the numbers change and the card stays
