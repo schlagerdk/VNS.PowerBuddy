@@ -2,7 +2,7 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
-## 1.0.42 (unreleased)
+## 1.0.42 (2026-12-24)
 
 ### Added
 - The statistics show what the electric car was charged with, in kWh and as its part of the bill: a figure of its own,
