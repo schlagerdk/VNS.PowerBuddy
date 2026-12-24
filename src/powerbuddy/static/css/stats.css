@@ -234,6 +234,11 @@ html.embed {
 .is-fair { color: #fbbf24; }
 .is-bad { color: #ff6b6b; }
 
+/* The icon has the colour of its number */
+.figure:has(> .value.is-good) { --accent: #4ade80; }
+.figure:has(> .value.is-fair) { --accent: #fbbf24; }
+.figure:has(> .value.is-bad) { --accent: #ff6b6b; }
+
 .meta {
 	font-size: 12px;
 	line-height: 17px;

@@ -2,6 +2,11 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.43 (unreleased)
+
+### Fixed
+- The icons of what was bought and saved in the statistics have the same colour as their numbers.
+
 ## 1.0.42 (2026-12-24)
 
 ### Added
