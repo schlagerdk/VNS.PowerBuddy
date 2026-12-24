@@ -25,6 +25,8 @@ ACCESS_AUTH = 1
 _TICK_SECONDS = 5.0
 # Writes the charger did not act on are tried again, but not on every tick
 _REWRITE_SECONDS = 60.0
+# Some chargers refuse to end a session while the car is plugged in: that is not asked for every minute
+_SESSION_SECONDS = 3600.0
 # The car must be gone this long before it counts as unplugged
 _UNPLUGGED_SECONDS = 60.0
 _MAX_WINDOW = timedelta(hours=48)
@@ -156,10 +158,12 @@ class ChargerController:
 			return
 		if control.repeat_days:
 			control.start_epoch, control.end_epoch = _following(control, now)
-			control.charged_kwh, control.counter_wh = None, None
+			control.charged_kwh, control.counter_wh, control.finished = None, None, False
 			self._save(control)
 			logger.info("The charging window has ended: the plan repeats from %s", datetime.fromtimestamp(control.start_epoch))
 			return
+		if control.target_kwh is not None and (control.charged_kwh or 0.0) >= control.target_kwh:
+			control.finished = True
 		control.mode, control.expired = "blocked", True
 		self._save(control)
 		logger.info("The one-time charging has ended: the car may no longer charge")
@@ -188,6 +192,7 @@ class ChargerController:
 		status = self.link.status
 		active = control.mode == "charging" or (control.mode == "scheduled" and now >= (control.start_epoch or 0))
 		if active:
+			self._note_finished(control)
 			if control.previous_charge_mode is None and status.get("lmo") not in (None, control.charge_mode):
 				control.previous_charge_mode = status["lmo"]
 				self._save(control)
@@ -221,13 +226,23 @@ class ChargerController:
 				self._save(control)
 		if control.mode == "blocked" and stopped and restored and status.get("acs") == ACCESS_AUTH:
 			# Without a session such a charger does not charge until a chip or the app starts one, so it can be let go
-			if await self._want("trx", None, now):
+			if await self._want("trx", None, now, _SESSION_SECONDS):
 				control.mode, control.expired = "releasing", False
 				self._save(control)
 				logger.info("The charging session has ended: the charger waits for a chip again")
 			return
 		if control.mode == "releasing" and restored and await self._want("frc", force, now):
 			control.mode, control.expired = "normal", False
+			self._save(control)
+
+	def _note_finished(self, control: ChargerControl) -> None:
+		"""Remember that the car stopped by itself while it was allowed to charge: it is full."""
+		status = self.link.status
+		if status.get("frc") != FORCE_ON or status.get("car") not in (CAR_CHARGING, CAR_COMPLETE):
+			return
+		finished = status["car"] == CAR_COMPLETE
+		if bool(control.finished) != finished:
+			control.finished = finished
 			self._save(control)
 
 	def _count(self, control: ChargerControl, now: float) -> None:
@@ -303,13 +318,13 @@ class ChargerController:
 		self._price = (hour, now, price)
 		return price
 
-	async def _want(self, key: str, value: Any, now: float) -> bool:
+	async def _want(self, key: str, value: Any, now: float, retry: float = _REWRITE_SECONDS) -> bool:
 		"""Bring one setting of the charger to this value; True when the charger says it has it."""
 		if self.link.status.get(key) == value:
 			self._written.pop(key, None)
 			return True
 		last = self._written.get(key)
-		if last is not None and last[0] == value and now - last[1] < _REWRITE_SECONDS:
+		if last is not None and last[0] == value and now - last[1] < retry:
 			return False
 		self._written[key] = (value, now)
 		try:
@@ -398,7 +413,7 @@ class ChargerController:
 		async with self._lock:
 			control = self.load()
 			control.mode, control.start_epoch, control.end_epoch = mode, start, end
-			control.seen_car, control.expired = False, False
+			control.seen_car, control.expired, control.finished = False, False, False
 			if charge_mode is not None:
 				control.charge_mode, control.chip = charge_mode, chip
 				control.max_price = max_price if charge_mode == MODE_ECO else None
@@ -493,6 +508,8 @@ def _state(status: dict[str, Any], control: ChargerControl, now: float) -> str:
 	if controller.held_by_price and control.mode in ("scheduled", "charging"):
 		return "price_wait"
 	if control.mode == "blocked":
+		if control.finished and car != CAR_IDLE:
+			return "complete"
 		return "expired" if control.expired else "blocked"
 	if car == CAR_IDLE:
 		return "no_car"
@@ -505,6 +522,12 @@ def _state(status: dict[str, Any], control: ChargerControl, now: float) -> str:
 
 def is_configured() -> bool:
 	return bool(settings.wattpilot_host.strip())
+
+
+def energy_counter_wh() -> float | None:
+	"""All the charger has ever given, by its own counter; None when it is not connected."""
+	counter = link.status.get("eto") if link.connected else None
+	return float(counter) if isinstance(counter, (int, float)) and not isinstance(counter, bool) else None
 
 
 def overview(now: float | None = None) -> dict[str, Any]:

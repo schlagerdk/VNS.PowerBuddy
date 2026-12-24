@@ -167,6 +167,69 @@ def test_a_plan_that_repeats_needs_a_day_and_at_most_a_day(setup):
 		asyncio.run(charger.controller.schedule(start, end, charger.MODE_STANDARD, 1, None, 1))
 
 
+def test_a_full_car_is_done_after_the_window_too(setup):
+	link, controller = setup
+	start, end = _window()
+
+	async def scenario():
+		await controller.schedule(start, end, charger.MODE_STANDARD, 1)
+		await controller.tick(start.timestamp())
+		link.status["car"] = charger.CAR_CHARGING
+		await controller.tick(start.timestamp() + 60)
+		link.status["car"] = charger.CAR_COMPLETE
+		await controller.tick(end.timestamp() - 60)
+		await controller.tick(end.timestamp())
+		assert link.status["frc"] == charger.FORCE_OFF
+		assert charger.overview()["charger_state"] == "complete"
+		link.status["car"] = charger.CAR_IDLE
+		await controller.tick(end.timestamp() + 5)
+		await controller.tick(end.timestamp() + 70)
+		assert controller.load().mode == "normal"
+
+	asyncio.run(scenario())
+
+
+def test_a_car_stopped_by_the_end_of_the_window_is_not_done(setup):
+	link, controller = setup
+	start, end = _window()
+
+	async def scenario():
+		await controller.schedule(start, end, charger.MODE_STANDARD, 1)
+		await controller.tick(start.timestamp())
+		link.status["car"] = charger.CAR_CHARGING
+		await controller.tick(end.timestamp() - 60)
+		await controller.tick(end.timestamp())
+		# The charger calls a charging it was told to stop complete as well
+		link.status["car"] = charger.CAR_COMPLETE
+		await controller.tick(end.timestamp() + 5)
+		assert charger.overview()["charger_state"] == "expired"
+
+	asyncio.run(scenario())
+
+
+def test_a_refused_end_of_the_session_is_not_asked_for_every_minute(setup):
+	link, controller = setup
+	link.status.update(acs=charger.ACCESS_AUTH, trx=1)
+	asked = []
+
+	async def refuse(key, value):
+		if key == "trx":
+			asked.append(value)
+			raise WattpilotError("rejected")
+		link.status[key] = value
+
+	link.set_value = refuse
+
+	async def scenario():
+		await controller.stop()
+		now = datetime.now().timestamp()
+		for minute in range(1, 50):
+			await controller.tick(now + minute * 60)
+		assert len(asked) == 1
+
+	asyncio.run(scenario())
+
+
 def test_unplugging_after_the_window_gives_the_charger_its_own_rules_back(setup):
 	link, controller = setup
 	start, end = _window()

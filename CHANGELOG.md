@@ -2,6 +2,33 @@
 
 All notable changes to VNS PowerBuddy. Versions are tagged `vX.Y.Z` and published as GitHub releases.
 
+## 1.0.42 (unreleased)
+
+### Added
+- The statistics show what the electric car was charged with, in kWh and as its part of the bill: a figure of its own,
+  a part of the bars in kWh, and a column in the numbers. It comes from the charger's own counter (Fronius
+  Wattpilot connected from the settings) and is counted from this version on; without a charger nothing changes.
+- The statistics show what the home battery was charged with: from the grid, with what it cost, and from the sun. It is
+  worked out for the earlier months too.
+- The statistics show what the solar panels' power was worth, under what they produced.
+- The bars in kWh show in colours where what was used came from: bought, from the sun, from the battery and to the car.
+  What was sold stands under the line.
+- A dashed line across the bars shows the average of the days or months.
+- The running month's bill says that it is so far, and once seven whole days have passed, a bar and a careful estimate
+  under every figure show what it may end at.
+- A month is compared with the same month a year before, when all its days were measured: what was used, the bill, the
+  sun and the savings, more or less. The running month is compared with the same days.
+
+### Changed
+- Under what was bought the statistics say which price was paid and which is the average of all hours.
+- When the car is full, or has had the energy the plan was to give, the charger's card keeps saying "Done" after the
+  plan has ended, with the energy charged, instead of a red "May not charge". It still may not charge again before it
+  is allowed to or unplugged.
+
+### Fixed
+- "Done" stands in the middle of the charger's row on a phone, also with the plan's line under it.
+- A charger that refuses to end its session while the car is plugged in is asked once an hour, not every minute.
+
 ## 1.0.41 (2026-12-23)
 
 ### Changed

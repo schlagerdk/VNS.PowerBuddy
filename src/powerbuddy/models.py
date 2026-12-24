@@ -50,6 +50,8 @@ class ChargerControl(Base):
     previous_charge_mode: Mapped[int | None] = mapped_column(Integer, nullable=True)
     seen_car: Mapped[bool] = mapped_column(Boolean, default=False)
     expired: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The car got what it was to have: it stopped by itself, or the plan's energy was given
+    finished: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class PowerSnapshot(Base):
@@ -65,6 +67,8 @@ class PowerSnapshot(Base):
     # The electricity meter's own counters, when the inverter has a meter
     meter_import_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
     meter_export_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The EV charger's own counter of all it has given, when it is connected
+    car_wh: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class StatsHour(Base):
@@ -81,6 +85,11 @@ class StatsHour(Base):
     # What would have been bought and sold with the panels but no battery
     no_battery_import_kwh: Mapped[float] = mapped_column(Float, default=0)
     no_battery_export_kwh: Mapped[float] = mapped_column(Float, default=0)
+    # What the home battery was charged with, from the sun and from the grid; None until it is worked out
+    battery_solar_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    battery_grid_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # What the EV charger gave the car, part of load_kwh; None when it was not measured
+    car_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
     # None until the hour's price is known
     import_price_ore: Mapped[float | None] = mapped_column(Float, nullable=True)
     export_price_ore: Mapped[float | None] = mapped_column(Float, nullable=True)

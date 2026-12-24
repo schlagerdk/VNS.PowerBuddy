@@ -5909,6 +5909,16 @@
 				grid-row: 2;
 			}
 
+			/* Beside all the lines, also the plan's */
+			.hero-layout .pb-charger[data-state="complete"]:has(.pb-charger-plan:not([hidden])) .pb-charger-state {
+				grid-row: 1 / span 3;
+				align-self: center;
+			}
+
+			.hero-layout .pb-charger[data-state="complete"] .pb-charger-plan {
+				grid-column: 1;
+			}
+
 			.pb-charger-meta:empty {
 				display: none;
 			}

@@ -39,7 +39,7 @@
 					</div>
 				</div>
 				<div class="bill">
-					<div class="label">{{t:stats.bill}}</div>
+					<div id="billLabel" class="label">{{t:stats.bill}}</div>
 					<div id="bill" class="bill-value"></div>
 					<div id="billMeta" class="meta"></div>
 					<div id="withoutMeta" class="meta without"></div>
@@ -57,12 +57,27 @@
 				<div class="figure solar">
 					<div class="label"><svg aria-hidden="true"><use href="#i-sun"></use></svg>{{t:stats.solar}}</div>
 					<div id="solar" class="value"></div>
-					<div class="meta">{{t:stats.solarMeta}}</div>
+					<div id="solarMeta" class="meta"></div>
 				</div>
 				<div class="figure saved">
 					<div class="label"><svg aria-hidden="true"><use href="#i-coins"></use></svg>{{t:stats.saved}}</div>
 					<div id="saved" class="value"></div>
 					<div id="savedMeta" class="meta"></div>
+				</div>
+				<div id="batteryFigure" class="figure battery" hidden>
+					<div class="label"><svg aria-hidden="true"><use href="#pb-i-battery"></use></svg>{{t:stats.battery}}</div>
+					<div id="battery" class="value"></div>
+					<div id="batteryGrid" class="meta"></div>
+					<div id="batterySolar" class="meta without"></div>
+				</div>
+				<div id="carFigure" class="figure car" hidden>
+					<div class="label"><svg aria-hidden="true"><use href="#pb-i-car"></use></svg>{{t:stats.car}}</div>
+					<div id="car" class="value"></div>
+					<div id="carMeta" class="meta"></div>
+				</div>
+				<div id="compare" class="compare" hidden>
+					<div id="compareTitle" class="compare-title"></div>
+					<div id="compareItems" class="compare-items"></div>
 				</div>
 			</section>
 
@@ -85,10 +100,11 @@
 					</div>
 				</div>
 				<div id="chart" class="chart"></div>
+				<div id="legend" class="legend" hidden></div>
 				<details class="numbers">
 					<summary>{{t:stats.numbers}}</summary>
 					<table>
-						<thead><tr><th id="periodHead" scope="col"></th><th scope="col">{{t:stats.used}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.bought}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.sold}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.bill}}<span class="head-unit">kr</span></th></tr></thead>
+						<thead><tr><th id="periodHead" scope="col"></th><th scope="col">{{t:stats.used}}<span class="head-unit">kWh</span></th><th id="carHead" scope="col" hidden>{{t:stats.car}}<span class="head-unit">kWh</span></th><th id="batteryHead" class="wide-only" scope="col" hidden>{{t:stats.battery}}</th><th scope="col">{{t:stats.bought}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.sold}}<span class="head-unit">kWh</span></th><th scope="col">{{t:stats.bill}}<span class="head-unit">kr</span></th></tr></thead>
 						<tbody id="rows"></tbody>
 					</table>
 				</details>

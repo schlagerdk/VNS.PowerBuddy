@@ -35,6 +35,8 @@
 	}
 
 	const kr = (value) => `${number(value, Math.abs(value) < 100 ? 2 : 0)}\u00a0kr`;
+	const hasCar = () => data.months.some((row) => row.car_kwh !== null);
+	const hasBattery = () => data.months.some((row) => row.battery_kwh > 0);
 	const kwh = (value) => `${number(value, value < 100 ? 1 : 0)} kWh`;
 
 	function dateText(key, options) {
@@ -47,6 +49,20 @@
 		const element = byId(id);
 		element.textContent = text;
 		['good', 'fair', 'bad'].forEach((name) => element.classList.toggle(`is-${name}`, name === tone));
+	}
+
+	// A line of two parts: on a wide page they stand under each other, without the comma between them
+	function showParts(id, text) {
+		byId(id).replaceChildren(...text.split(', ').flatMap((part, index) => {
+			const piece = document.createElement('span');
+			piece.className = 'part';
+			piece.textContent = part;
+			if (index === 0) return [piece];
+			const comma = document.createElement('span');
+			comma.className = 'comma';
+			comma.textContent = ', ';
+			return [comma, piece];
+		}));
 	}
 
 	// Money paid is never green, however cheap it was: amber, or red when it is dear
@@ -89,25 +105,106 @@
 		content.hidden = true;
 	}
 
+	// Under a figure of the running month: how far it is on its way to what it may end at
+	function renderForecast(value, soFar, end, text) {
+		const old = value.parentElement.querySelector('.forecast');
+		if (old) old.remove();
+		if (!end) return;
+		const box = document.createElement('div');
+		box.className = 'forecast';
+		const bar = document.createElement('div');
+		bar.className = 'forecast-bar';
+		bar.setAttribute('aria-hidden', 'true');
+		const part = document.createElement('i');
+		part.style.width = `${Math.max(0, Math.min(100, (soFar / end) * 100))}%`;
+		// The figure's own colour
+		part.style.background = getComputedStyle(value).color;
+		bar.appendChild(part);
+		const line = document.createElement('div');
+		line.className = 'forecast-text';
+		const amount = document.createElement('strong');
+		// Whole numbers only: it is an estimate
+		amount.textContent = pbT('stats.about', { amount: `${number(end, 0)}\u00a0${text === kr ? 'kr' : 'kWh'}` });
+		line.append(`${pbT('stats.forecast')} `, amount);
+		box.append(bar, line);
+		value.after(box);
+	}
+
 	function renderSummary(row) {
 		show('bill', kr(row.bill_kr), monthTone(row));
+		const forecast = data.forecast && data.forecast.key === row.key ? data.forecast : null;
+		byId('billLabel').textContent = pbT(data.running === row.key ? 'stats.billSoFar' : 'stats.bill');
 		byId('billMeta').textContent = pbT('stats.afterSale', { net: kr(row.net_kr) });
 		byId('withoutMeta').textContent = pbT('stats.without', { without: kr(row.without_kr) });
 		show('bought', kwh(row.import_kwh), monthTone(row));
-		byId('boughtMeta').textContent = row.paid_price_kr === null || row.average_price_kr === null
+		showParts('boughtMeta', row.paid_price_kr === null || row.average_price_kr === null
 			? ''
-			: pbT('stats.boughtMeta', { paid: number(row.paid_price_kr, 2), average: number(row.average_price_kr, 2) });
+			: pbT('stats.boughtMeta', { paid: number(row.paid_price_kr, 2), average: number(row.average_price_kr, 2) }));
 		byId('sold').textContent = kwh(row.export_kwh);
 		byId('soldMeta').textContent = pbT('stats.soldMeta', { earned: kr(row.earned_kr) });
 		byId('solar').textContent = kwh(row.pv_kwh);
+		byId('carFigure').hidden = !hasCar();
+		byId('summary').classList.toggle('has-car', hasCar());
+		byId('batteryFigure').hidden = !hasBattery();
+		byId('summary').classList.toggle('has-battery', hasBattery());
+		byId('battery').textContent = kwh(row.battery_kwh);
+		byId('batteryGrid').textContent = pbT('stats.batteryGrid', { energy: kwh(row.battery_grid_kwh), cost: kr(row.battery_bill_kr) });
+		byId('batterySolar').textContent = pbT('stats.batterySolar', { energy: kwh(row.battery_solar_kwh) });
+		byId('car').textContent = row.car_kwh === null ? '–' : kwh(row.car_kwh);
+		byId('carMeta').textContent = row.car_kwh === null
+			? pbT('stats.carNotMeasured')
+			: pbT('stats.carMeta', { cost: kr(row.car_bill_kr) });
 		show('saved', kr(row.saved_kr), savedTone(row.saved_kr));
 		// The battery's part is the rest, so that the two rounded amounts add up to the one above them
 		const solar = Math.round(row.solar_saved_kr);
 		const battery = Math.round(row.saved_kr) - solar;
-		byId('savedMeta').textContent = pbT('stats.savedMeta', { solar: number(solar, 0), battery: number(battery, 0) });
-		byId('note').textContent = `${pbT('stats.note')} ${pbT('stats.colors')}`
+		byId('solarMeta').textContent = pbT('stats.solarMeta', { worth: number(solar, 0) });
+		showParts('savedMeta', pbT('stats.savedMeta', { solar: number(solar, 0), battery: number(battery, 0) }));
+		[
+			['bill', 'bill_kr', kr], ['bought', 'import_kwh', kwh], ['sold', 'export_kwh', kwh], ['solar', 'pv_kwh', kwh],
+			['saved', 'saved_kr', kr], ['battery', 'battery_kwh', kwh], ['car', 'car_kwh', kwh],
+		].forEach(([id, field, text]) => renderForecast(byId(id), row[field], forecast && forecast[field], text));
+		renderCompare(row);
+		byId('note').textContent = `${pbT('stats.note')} ${pbT('stats.colors')} ${pbT('stats.energyNote')}`
+			+ (forecast ? ` ${pbT('stats.forecastNote')}` : '')
+			+ (hasBattery() ? ` ${pbT('stats.batteryNote')}` : '')
+			+ (hasCar() ? ` ${pbT('stats.carNote')}` : '')
 			+ (row.unpriced_hours ? ` ${pbT('stats.unpriced', { hours: row.unpriced_hours })}` : '');
 		byId('note').classList.toggle('is-needed', row.unpriced_hours > 0);
+	}
+
+	// Against the same month a year before: what was used and paid is best low, the sun and the savings best high
+	function renderCompare(row) {
+		const before = row.last_year;
+		byId('compare').hidden = !before;
+		if (!before) return;
+		byId('compareTitle').textContent = pbT(data.running === row.key ? 'stats.compareSoFar' : 'stats.compare', { month: window.PB_LANG === 'da' ? monthText(before.key).toLowerCase() : monthText(before.key) });
+		byId('compareItems').replaceChildren(...[
+			['stats.used', 'load_kwh', kwh, -1],
+			['stats.bill', 'bill_kr', kr, -1],
+			['stats.solar', 'pv_kwh', kwh, 1],
+			['stats.saved', 'saved_kr', kr, 1],
+		].map(([name, field, text, better]) => {
+			const change = row[field] - before[field];
+			// Energy in percent, and money in kr
+			const percent = field.endsWith('_kwh') && before[field] >= 1;
+			const size = percent ? Math.abs(change / before[field]) * 100 : Math.abs(change);
+			const same = size < 0.5;
+			const amount = percent ? `${number(size, 0)}\u00a0%` : text(Math.abs(change));
+			const item = document.createElement('div');
+			const label = document.createElement('div');
+			label.className = 'label';
+			label.textContent = pbT(name);
+			const value = document.createElement('div');
+			value.className = 'compare-value';
+			if (!same) value.classList.add(change * better > 0 ? 'is-good' : 'is-bad');
+			value.textContent = same ? pbT('stats.same') : pbT(change > 0 ? 'stats.more' : 'stats.less', { amount });
+			const meta = document.createElement('div');
+			meta.className = 'meta';
+			meta.textContent = pbT('stats.against', { now: text(row[field]), before: text(before[field]) });
+			item.append(label, value, meta);
+			return item;
+		}));
 	}
 
 	// Round steps for the axis: at most five lines, on 1, 2 or 5 times a power of ten
@@ -132,8 +229,10 @@
 		}
 		// What was used, also beside the bill: the day's or month's own, or the average of them
 		let meta = '';
-		if (row) meta = pbT('stats.usedBoughtSold', { used: kwh(row.load_kwh), bought: kwh(row.import_kwh), sold: kwh(row.export_kwh) });
+		if (row && energy) meta = pbT('stats.boughtSolarSold', { bought: kwh(row.import_kwh), solar: kwh(row.pv_kwh), sold: kwh(row.export_kwh) });
+		else if (row) meta = pbT('stats.usedBoughtSold', { used: kwh(row.load_kwh), bought: kwh(row.import_kwh), sold: kwh(row.export_kwh) });
 		else if (!energy) meta = pbT(view === 'days' ? 'stats.usedPerDay' : 'stats.usedPerMonth', { used: kwh(average('load_kwh')) });
+		if (row && row.car_kwh > 0) meta += `, ${pbT('stats.carPart', { car: kwh(row.car_kwh) })}`;
 		byId('readoutMeta').textContent = meta;
 	}
 
@@ -141,6 +240,31 @@
 	const average = (field) => rows().reduce((sum, row) => sum + row[field], 0) / Math.max(1, rows().length);
 	const amount = (row) => (unit === 'kwh' ? row.load_kwh : row.bill_kr);
 	const amountText = (value) => (unit === 'kwh' ? kwh(value) : kr(value));
+
+	// Where what the house used came from, from the foot of the bar. The car is a part of its own, whatever charged it.
+	// What neither the meter nor the day's sun explains was in the battery from the day before
+	function energyParts(row) {
+		const car = Math.min(row.car_kwh || 0, row.load_kwh);
+		const bought = Math.max(0, Math.min(row.import_kwh, row.load_kwh) - car);
+		const rest = Math.max(0, row.load_kwh - car - bought);
+		const sun = Math.min(rest, Math.max(0, row.pv_kwh - row.export_kwh));
+		return { car, bought, battery: rest - sun, solar: sun };
+	}
+
+	function renderLegend() {
+		const parts = rows().map((row) => ({ ...energyParts(row), sold: row.export_kwh }));
+		const names = unit === 'kwh'
+			? ['bought', 'solar', 'battery', 'car', 'sold'].filter((name) => parts.some((part) => part[name] >= 0.05))
+			: [];
+		byId('legend').hidden = rows().length < 2 && !names.length;
+		byId('legend').replaceChildren(...[...names, ...(rows().length > 1 ? ['average'] : [])]
+			.map((name) => {
+				const item = document.createElement('span');
+				item.className = `part-${name}`;
+				item.textContent = pbT(`stats.legend.${name}`);
+				return item;
+			}));
+	}
 
 	// Every day of the month has its place, also the ones that have not been yet
 	function slots() {
@@ -156,15 +280,17 @@
 	function renderChart() {
 		const bills = rows().map(amount);
 		const highest = Math.max(0, ...bills);
-		const lowest = Math.min(0, ...bills);
+		// What was sold left the house, so it stands under the line
+		const lowest = Math.min(0, ...(unit === 'kwh' ? rows().map((row) => -row.export_kwh) : bills));
 		const step = axisStep(Math.max(1, highest - lowest));
 		const top = Math.max(step, Math.ceil(highest / step) * step);
-		const bottom = Math.floor(lowest / step) * step;
+		// A little under the line takes only the room it needs
+		const bottom = lowest > -step / 2 ? lowest : Math.floor(lowest / step) * step;
 		const percent = (value) => ((top - value) / (top - bottom)) * 100;
 
 		const plot = document.createElement('div');
 		plot.className = 'plot';
-		for (let value = bottom; value <= top + step / 2; value += step) {
+		for (let value = Math.ceil(bottom / step) * step; value <= top + step / 2; value += step) {
 			const line = document.createElement('div');
 			line.className = Math.abs(value) < step / 2 ? 'gridline zero' : 'gridline';
 			line.style.top = `${percent(value)}%`;
@@ -202,6 +328,20 @@
 				bar.style.height = `${percent(Math.min(0, value)) - from}%`;
 				if (value < 0) bar.className = 'earned';
 				column.appendChild(bar);
+				if (unit === 'kwh') {
+					Object.entries(energyParts(row)).forEach(([name, part]) => {
+						if (part <= 0) return;
+						const piece = document.createElement('b');
+						piece.className = `part-${name}`;
+						piece.style.height = `${(part / value) * 100}%`;
+						bar.appendChild(piece);
+					});
+					const sold = document.createElement('i');
+					sold.className = 'earned';
+					sold.style.top = `${percent(0)}%`;
+					sold.style.height = `${percent(-row.export_kwh) - percent(0)}%`;
+					column.appendChild(sold);
+				}
 				column.addEventListener('pointerenter', () => activate(column, row));
 				column.addEventListener('focus', () => activate(column, row));
 				column.addEventListener('click', () => {
@@ -217,12 +357,22 @@
 			if (event.pointerType === 'mouse') activate(null, null);
 		});
 		plot.appendChild(columns);
+		if (rows().length > 1) {
+			// The average the heading says, across the bars
+			const line = document.createElement('div');
+			line.className = 'average-line';
+			line.style.top = `${percent(average(unit === 'kwh' ? 'load_kwh' : 'bill_kr'))}%`;
+			plot.appendChild(line);
+		}
 		chart.classList.toggle('is-energy', unit === 'kwh');
 		chart.replaceChildren(plot);
+		renderLegend();
 		renderReadout(null);
 	}
 
 	function renderTable() {
+		byId('batteryHead').hidden = !hasBattery();
+		byId('carHead').hidden = !hasCar();
 		byId('periodHead').textContent = pbT(view === 'days' ? 'stats.day' : 'stats.month');
 		byId('rows').replaceChildren(...rows().slice().reverse().map((row) => {
 			const line = document.createElement('tr');
@@ -244,14 +394,16 @@
 			const tone = billTone(row);
 			// The unit stands in each cell, and in the heading instead on a phone, where five columns must fit
 			const energy = (value) => [number(value, value < 100 ? 1 : 0), 'kWh'];
-			[[...energy(row.load_kwh)], [...energy(row.import_kwh)], [...energy(row.export_kwh)], [number(row.bill_kr, 2), 'kr', tone]].forEach(([text, suffix, name]) => {
+			const car = row.car_kwh === null ? ['–', ''] : energy(row.car_kwh);
+			[energy(row.load_kwh), ...(hasCar() ? [car] : []), ...(hasBattery() ? [[...energy(row.battery_kwh), '', 'wide-only']] : []), [...energy(row.import_kwh)], [...energy(row.export_kwh)], [number(row.bill_kr, 2), 'kr', tone]].forEach(([text, suffix, name, extra]) => {
 				const cell = document.createElement('td');
 				cell.textContent = text;
 				const unitText = document.createElement('span');
 				unitText.className = 'unit';
-				unitText.textContent = `\u00a0${suffix}`;
+				unitText.textContent = suffix && `\u00a0${suffix}`;
 				cell.appendChild(unitText);
 				if (name) cell.className = `is-${name}`;
+				if (extra) cell.classList.add(extra);
 				line.appendChild(cell);
 			});
 			return line;

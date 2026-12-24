@@ -35,14 +35,20 @@ def init_db() -> None:
             ("charged_kwh", "FLOAT"),
             ("counter_wh", "FLOAT"),
             ("battery_limit", "INTEGER"),
+            ("finished", "BOOLEAN"),
         ):
             if name not in charger_cols:
                 conn.execute(text(f"ALTER TABLE charger_control ADD COLUMN {name} {kind}"))
 
         snapshot_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(power_snapshots)")).fetchall()}
-        for name in ("meter_import_wh", "meter_export_wh"):
+        for name in ("meter_import_wh", "meter_export_wh", "car_wh"):
             if name not in snapshot_cols:
                 conn.execute(text(f"ALTER TABLE power_snapshots ADD COLUMN {name} FLOAT"))
+
+        stats_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(stats_hours)")).fetchall()}
+        for name in ("car_kwh", "battery_solar_kwh", "battery_grid_kwh"):
+            if name not in stats_cols:
+                conn.execute(text(f"ALTER TABLE stats_hours ADD COLUMN {name} FLOAT"))
 
         # Data migration: planner no longer emits "discharge". Keep manual discharge rows,
         # but convert non-manual legacy entries to "auto".

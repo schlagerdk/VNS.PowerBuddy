@@ -3,8 +3,9 @@
 	--line: #334155;
 	--text: #e2e8f0;
 	--soft: #94a3b8;
-	--cost: #3987e5;
-	--earned: #199e70;
+	/* The same as the figures at the top */
+	--cost: #ff6b6b;
+	--earned: #4ade80;
 }
 
 * {
@@ -170,6 +171,16 @@ html.embed {
 	align-items: end;
 }
 
+.summary.has-car,
+.summary.has-battery {
+	grid-template-columns: minmax(0, 1.35fr) repeat(5, minmax(0, 1fr));
+}
+
+.summary.has-car.has-battery {
+	grid-template-columns: minmax(0, 1.3fr) repeat(6, minmax(0, 1fr));
+	gap: 18px 14px;
+}
+
 .label {
 	display: flex;
 	align-items: center;
@@ -186,10 +197,12 @@ html.embed {
 	color: var(--accent);
 }
 
-.bought { --accent: #60a5fa; }
+.bought { --accent: var(--cost); }
 .sold { --accent: #4ade80; }
 .solar { --accent: #ffc107; }
 .saved { --accent: #2dd4bf; }
+.car { --accent: #a78bfa; }
+.battery { --accent: #60a5fa; }
 
 .bill-value {
 	font-size: 44px;
@@ -208,8 +221,10 @@ html.embed {
 	white-space: nowrap;
 }
 
-/* Sold energy is always green and the sun always yellow */
+/* Sold energy is always green, the sun always yellow, the battery always blue and the car always purple */
 .sold .value,
+.battery .value,
+.car .value,
 .solar .value {
 	color: var(--accent);
 }
@@ -223,6 +238,98 @@ html.embed {
 	font-size: 12px;
 	line-height: 17px;
 	color: var(--soft);
+}
+
+/* A line of two parts breaks between them */
+.part {
+	display: inline-block;
+}
+
+/* Seven on a line: the estimates all on one line each, or all on two */
+@media (min-width: 901px) {
+	html:not(.compact) .has-car.has-battery .forecast-text {
+		letter-spacing: -0.02em;
+	}
+
+	html:not(.compact) .has-car.has-battery .forecast-text strong {
+		font-size: 12px;
+	}
+}
+
+@media (min-width: 901px) and (max-width: 1260px) {
+	html:not(.compact) .has-car.has-battery .forecast-text strong {
+		display: block;
+	}
+}
+
+/* Against the same month a year before, under the figures */
+.compare {
+	padding-top: 14px;
+	border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.summary > .compare,
+html:not(.compact) .summary > .compare {
+	grid-column: 1 / -1;
+}
+
+.compare-title {
+	margin-bottom: 8px;
+	font-size: 13px;
+	font-weight: 700;
+	color: #cbd5e1;
+}
+
+.compare-items {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px 14px;
+}
+
+.compare-value {
+	font-size: 17px;
+	line-height: 24px;
+	font-weight: 750;
+	white-space: nowrap;
+}
+
+/* A low frame has only room for the figures */
+.compact .compare {
+	display: none;
+}
+
+/* The running month: how far a figure is on its way to what it may end at */
+.forecast {
+	max-width: 190px;
+	margin: 5px 0 6px;
+}
+
+.forecast-bar {
+	height: 6px;
+	border-radius: 999px;
+	overflow: hidden;
+	background: rgba(148, 163, 184, 0.22);
+}
+
+.forecast-bar i {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+}
+
+.forecast-text {
+	margin-top: 5px;
+	font-size: 12px;
+	line-height: 17px;
+	color: var(--soft);
+}
+
+.forecast-text strong {
+	display: inline-block;
+	font-size: 13px;
+	white-space: nowrap;
+	font-weight: 800;
+	color: var(--text);
 }
 
 .chart-head {
@@ -338,12 +445,68 @@ html.embed {
 	width: min(24px, calc(100% - 2px));
 	transform: translateX(-50%);
 	border-radius: 4px 4px 0 0;
+	overflow: hidden;
 	background: var(--cost);
 }
 
-/* What the house used: the consumption's colour from the dashboard */
-.chart.is-energy .column i {
-	background: #14b8d4;
+.average-line {
+	position: absolute;
+	right: 0;
+	left: 0;
+	border-top: 2px dashed rgba(226, 232, 240, 0.8);
+	transform: translateY(-1px);
+	pointer-events: none;
+}
+
+/* What the house used, by where it came from */
+.part-bought { --part: var(--cost); }
+.part-solar { --part: #ffc107; }
+.part-battery { --part: #60a5fa; }
+.part-car { --part: #a78bfa; }
+.part-sold { --part: var(--earned); }
+
+.chart.is-energy .column i:not(.earned) {
+	display: flex;
+	flex-direction: column-reverse;
+	background: none;
+}
+
+.column b {
+	flex: none;
+	background: var(--part);
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin-top: 12px;
+	padding-left: 48px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--soft);
+}
+
+.legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.legend span::before {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--part);
+}
+
+.legend .part-average::before {
+	width: 16px;
+	height: 0;
+	border-top: 2px dashed rgba(226, 232, 240, 0.8);
+	border-radius: 0;
+	background: none;
 }
 
 .column i.earned {
@@ -441,6 +604,21 @@ th:first-child {
 		font-weight: 800;
 		letter-spacing: -0.02em;
 	}
+
+	/* As the bill's two lines */
+	html:not(.compact) .summary .part {
+		display: block;
+	}
+
+	html:not(.compact) .summary .comma {
+		display: none;
+	}
+
+	/* Seven on the line */
+	html:not(.compact) .has-car.has-battery .bill-value,
+	html:not(.compact) .has-car.has-battery .figure .value {
+		font-size: clamp(18px, 2vw, 25px);
+	}
 }
 
 @media (max-width: 900px) {
@@ -451,6 +629,49 @@ th:first-child {
 
 	.bill {
 		grid-column: 1 / -1;
+	}
+
+	.summary.has-car,
+	.summary.has-battery {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* Six figures two by two: the bill has the bought energy beside it, so the card is no taller.
+	   With both battery and car there are seven: two, three and two */
+	html:not(.compact) .summary.has-car.has-battery {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 18px 12px;
+	}
+
+	.compare-items {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	html:not(.compact) .has-car.has-battery > :not(.summary-head, .compare) {
+		grid-column: span 3;
+	}
+
+	html:not(.compact) .has-car.has-battery > :is(.sold, .solar, .saved) {
+		grid-column: span 2;
+	}
+
+	html:not(.compact) .has-car.has-battery .figure:not(.bought) .value {
+		font-size: clamp(16px, 5vw, 19px);
+	}
+
+	html:not(.compact) :is(.has-car, .has-battery) .bill {
+		grid-column: auto;
+	}
+
+	html:not(.compact) :is(.has-car, .has-battery) .bill-value,
+	html:not(.compact) :is(.has-car, .has-battery) .bought .value {
+		margin: 0;
+		font-size: 26px;
+		line-height: 34px;
+	}
+
+	html:not(.compact) :is(.has-car, .has-battery) .label {
+		min-height: 18px;
 	}
 }
 
@@ -472,6 +693,11 @@ th:first-child {
 	.chart {
 		height: 220px;
 		padding-left: 40px;
+	}
+
+	.legend {
+		gap: 4px 12px;
+		padding-left: 0;
 	}
 
 	/* The readout on its own line, and both choices under it side by side */
@@ -571,6 +797,24 @@ th:first-child {
 	gap: 8px 12px;
 }
 
+.compact .summary.has-car,
+.compact .summary.has-battery {
+	grid-template-columns: minmax(0, 1.1fr) repeat(5, minmax(0, 1fr));
+}
+
+.compact .summary.has-car.has-battery {
+	grid-template-columns: minmax(0, 1.1fr) repeat(6, minmax(0, 1fr));
+	gap: 8px 10px;
+	align-items: start;
+}
+
+.compact .has-car.has-battery .meta {
+	font-size: 11px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .compact .label {
 	font-size: 12px;
 	line-height: 16px;
@@ -597,7 +841,27 @@ th:first-child {
 	line-height: 36px;
 }
 
+.compact .forecast {
+	margin: 0;
+}
+
+.compact .figure .forecast,
+.compact .forecast-bar {
+	display: none;
+}
+
+.compact .forecast-text {
+	margin: 0;
+	font-size: 11px;
+	line-height: 17px;
+}
+
+.compact .forecast-text strong {
+	font-size: 11px;
+}
+
 /* A low frame has no room for a second line under the bill */
+.compact .bill .forecast + .meta,
 .compact .without {
 	display: none;
 }
@@ -622,6 +886,10 @@ th:first-child {
 	height: auto;
 }
 
+.compact .legend {
+	margin-top: 4px;
+}
+
 .compact .numbers {
 	margin-top: 8px;
 	padding-top: 8px;
@@ -641,6 +909,7 @@ th:first-child {
 	}
 
 	.compact .summary .meta,
+	.compact .summary .forecast,
 	.compact .summary .label svg {
 		display: none;
 	}
@@ -651,8 +920,27 @@ th:first-child {
 }
 
 @media (max-width: 560px) {
-	.compact .summary {
+	.compact .summary,
+	.compact .summary.has-car,
+	.compact .summary.has-battery {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	/* Seven in two rows, as six are */
+	.compact .summary.has-car.has-battery {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.compact .has-car.has-battery .bill-value,
+	.compact .has-car.has-battery .value {
+		height: 30px;
+		font-size: 15px;
+		line-height: 36px;
+	}
+
+	.wide-only {
+		display: none;
 	}
 
 	.compact .plot {

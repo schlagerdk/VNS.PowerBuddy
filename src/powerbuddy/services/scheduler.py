@@ -790,6 +790,7 @@ class PowerBuddyScheduler:
             battery_soc=data.battery_soc,
             meter_import_wh=counters[0] if counters else None,
             meter_export_wh=counters[1] if counters else None,
+            car_wh=charger.energy_counter_wh(),
         )
         PowerRepository.add_snapshot(snapshot)
 

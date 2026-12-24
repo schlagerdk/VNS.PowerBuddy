@@ -8,9 +8,11 @@ the same calendar year, and the year so far is what the planner prices with.
 from __future__ import annotations
 
 import asyncio
+import calendar
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+import math
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -23,7 +25,16 @@ from powerbuddy.services.tariff import NetworkTariffPeriod, export_price_ore, ta
 # Snapshots come every 5 minutes. After a longer pause the last reading does not say what happened since.
 _MAX_SAMPLE_GAP = timedelta(minutes=10)
 _HOUR = timedelta(hours=1)
-_ENERGY_FIELDS = ("import_kwh", "export_kwh", "load_kwh", "pv_kwh", "no_battery_import_kwh", "no_battery_export_kwh")
+# Before this many whole days the month says too little about how it ends
+_FORECAST_DAYS = 7
+# What is estimated, and which way is the careful one
+_FORECAST_FIELDS = {
+	"bill_kr": max, "import_kwh": max, "export_kwh": min, "pv_kwh": min, "saved_kr": min, "battery_kwh": max, "car_kwh": max,
+}
+_BATTERY_FIELDS = ("battery_solar_kwh", "battery_grid_kwh")
+_ENERGY_FIELDS = (
+	"import_kwh", "export_kwh", "load_kwh", "pv_kwh", "no_battery_import_kwh", "no_battery_export_kwh", *_BATTERY_FIELDS,
+)
 
 _refresh_lock = asyncio.Lock()
 
@@ -37,6 +48,8 @@ class Sample:
 	pv_w: float
 	meter_import_wh: float | None = None
 	meter_export_wh: float | None = None
+	# Negative while the battery charges
+	battery_w: float = 0.0
 
 
 def _metered_kwh(current: Sample, following: Sample) -> tuple[float, float] | None:
@@ -89,6 +102,9 @@ def integrate(samples: Iterable[Sample]) -> dict[datetime, dict[str, float]]:
 			load = abs(current.load_w) * kilohours
 			pv = max(0.0, current.pv_w) * kilohours
 			bought, sold = max(0.0, grid), max(0.0, -grid)
+			# The sun goes to the house first, so what is bought while the battery charges goes to the battery
+			charged = max(0.0, -current.battery_w) * kilohours
+			battery_grid = min(charged, bought)
 			if metered is not None:
 				bought, sold = metered
 				# What the meter saw and the samples missed was used by the house, not saved by the battery
@@ -100,12 +116,36 @@ def integrate(samples: Iterable[Sample]) -> dict[datetime, dict[str, float]]:
 				"pv_kwh": pv,
 				"no_battery_import_kwh": max(0.0, load - pv),
 				"no_battery_export_kwh": max(0.0, pv - load),
+				"battery_solar_kwh": min(charged - battery_grid, pv),
+				"battery_grid_kwh": battery_grid,
 			}
 		start = current.timestamp
 		end = start + span
 		while start < end:
 			stop = min(end, start.replace(minute=0, second=0, microsecond=0) + _HOUR)
 			add(start, (stop - start) / span, energy)
+			start = stop
+	return hours
+
+
+def integrate_car(readings: Iterable[tuple[datetime, float]]) -> dict[datetime, float]:
+	"""What the car got per hour (UTC), from the charger's counter. A pause in the readings is spread evenly."""
+	hours: dict[datetime, float] = {}
+	previous: tuple[datetime, float] | None = None
+	for following in readings:
+		current, previous = previous, following
+		if current is None:
+			continue
+		start, end = current[0], following[0]
+		span = end - start
+		charged = (following[1] - current[1]) / 1000.0
+		# A counter that goes back is another charger, or one that was reset
+		if span <= timedelta(0) or charged < 0.0:
+			continue
+		while start < end:
+			hour = start.replace(minute=0, second=0, microsecond=0)
+			stop = min(end, hour + _HOUR)
+			hours[hour] = hours.get(hour, 0.0) + charged * ((stop - start) / span)
 			start = stop
 	return hours
 
@@ -147,18 +187,36 @@ def store_year_import() -> None:
 	tariff_service.set_year_import_kwh(year, float(bought))
 
 
+def _samples():
+	return select(
+		PowerSnapshot.timestamp,
+		PowerSnapshot.grid_power_w,
+		PowerSnapshot.load_power_w,
+		PowerSnapshot.pv_power_w,
+		PowerSnapshot.meter_import_wh,
+		PowerSnapshot.meter_export_wh,
+		PowerSnapshot.battery_power_w,
+	).order_by(PowerSnapshot.timestamp.asc())
+
+
+def _fill_battery() -> None:
+	"""Hours stored before the battery was counted get its numbers from their samples; the rest of them is not touched."""
+	with SessionLocal() as session:
+		rows = list(session.execute(select(StatsHour).where(StatsHour.battery_grid_kwh.is_(None))).scalars())
+		if not rows:
+			return
+		hours = integrate(Sample(*row) for row in session.execute(_samples()))
+		for row in rows:
+			for name in _BATTERY_FIELDS:
+				setattr(row, name, hours.get(row.hour, {}).get(name, 0.0))
+		session.commit()
+
+
 def _store_energy() -> None:
 	"""Bring `stats_hours` up to the newest snapshot. The last stored hour was not over, so it is counted again."""
 	with SessionLocal() as session:
 		first = session.execute(select(func.max(StatsHour.hour))).scalar_one_or_none()
-		query = select(
-			PowerSnapshot.timestamp,
-			PowerSnapshot.grid_power_w,
-			PowerSnapshot.load_power_w,
-			PowerSnapshot.pv_power_w,
-			PowerSnapshot.meter_import_wh,
-			PowerSnapshot.meter_export_wh,
-		).order_by(PowerSnapshot.timestamp.asc())
+		query = _samples()
 		if first is not None:
 			# The sample before the hour reaches into it
 			before = session.execute(
@@ -175,6 +233,34 @@ def _store_energy() -> None:
 				session.add(row)
 			for name, kwh in energy.items():
 				setattr(row, name, kwh)
+		session.commit()
+
+
+def _store_car() -> None:
+	"""Add what the car got. Apart from the rest: the charger may be away while the house is still measured."""
+	with SessionLocal() as session:
+		first = session.execute(select(func.max(StatsHour.hour)).where(StatsHour.car_kwh.is_not(None))).scalar_one_or_none()
+		query = (
+			select(PowerSnapshot.timestamp, PowerSnapshot.car_wh)
+			.where(PowerSnapshot.car_wh.is_not(None))
+			.order_by(PowerSnapshot.timestamp.asc())
+		)
+		if first is not None:
+			# The reading before the hour reaches into it
+			before = session.execute(
+				select(func.max(PowerSnapshot.timestamp)).where(
+					PowerSnapshot.timestamp < first, PowerSnapshot.car_wh.is_not(None)
+				)
+			).scalar_one_or_none()
+			query = query.where(PowerSnapshot.timestamp >= (before or first))
+		for hour, kwh in integrate_car((row[0], row[1]) for row in session.execute(query)).items():
+			if first is not None and hour < first:
+				continue
+			row = session.get(StatsHour, hour)
+			if row is None:
+				row = StatsHour(hour=hour, **dict.fromkeys(_ENERGY_FIELDS, 0.0))
+				session.add(row)
+			row.car_kwh = kwh
 		session.commit()
 
 
@@ -212,6 +298,8 @@ def _store_prices(periods: list[NetworkTariffPeriod]) -> None:
 async def refresh() -> None:
 	async with _refresh_lock:
 		await asyncio.to_thread(_store_energy)
+		await asyncio.to_thread(_fill_battery)
+		await asyncio.to_thread(_store_car)
 		await asyncio.to_thread(store_year_import)
 		periods = await tariff_service.get_network_tariff_periods()
 		if periods:
@@ -229,12 +317,26 @@ def _summary(key: str, rows: list[StatsHour]) -> dict[str, object]:
 	) / 100.0
 	without_solar = sum(row.load_kwh * row.import_price_ore for row in priced) / 100.0
 	bought = sum(row.import_kwh for row in priced)
+	measured = [row.car_kwh for row in rows if row.car_kwh is not None]
+	# The car's part of the bill: what it got beyond what was bought in the hour came from the sun or the battery
+	car_paid = sum(min(row.car_kwh or 0.0, row.import_kwh) * row.import_price_ore for row in priced) / 100.0
+	battery_solar = sum(row.battery_solar_kwh or 0.0 for row in rows)
+	battery_grid = sum(row.battery_grid_kwh or 0.0 for row in rows)
+	battery_paid = sum(min(row.battery_grid_kwh or 0.0, row.import_kwh) * row.import_price_ore for row in priced) / 100.0
 	return {
 		"key": key,
 		"import_kwh": round(sum(row.import_kwh for row in rows), 2),
 		"export_kwh": round(sum(row.export_kwh for row in rows), 2),
 		"load_kwh": round(sum(row.load_kwh for row in rows), 2),
 		"pv_kwh": round(sum(row.pv_kwh for row in rows), 2),
+		# What the battery was charged with, and what its part from the grid cost
+		"battery_kwh": round(battery_solar + battery_grid, 2),
+		"battery_solar_kwh": round(battery_solar, 2),
+		"battery_grid_kwh": round(battery_grid, 2),
+		"battery_bill_kr": round(battery_paid, 2),
+		# None when no charger was measured
+		"car_kwh": round(sum(measured), 2) if measured else None,
+		"car_bill_kr": round(car_paid, 2) if measured else None,
 		"earned_kr": round(earned, 2),
 		# What the supplier bills. What is sold is paid out on its own
 		"bill_kr": round(paid, 2),
@@ -250,6 +352,74 @@ def _summary(key: str, rows: list[StatsHour]) -> dict[str, object]:
 	}
 
 
+def _today() -> date:
+	return datetime.now(ZoneInfo(settings.timezone)).date()
+
+
+def _forecast(by_month: dict[str, dict[date, list[StatsHour]]]) -> dict[str, object] | None:
+	"""What the running month's figures may end at: the whole days so far, and the rest as the latest days were.
+
+	On the careful side: of the last one and two weeks the dearer counts, and for what is good to have the poorer. A
+	figure without enough whole days (the car, before its charger has been measured for a week) is left out.
+	"""
+	today = _today()
+	key = today.strftime("%Y-%m")
+	latest = [today - timedelta(days=back) for back in range(max(today.day, 15))]
+	days = {}
+	for day in latest:
+		rows = by_month.get(day.strftime("%Y-%m"), {}).get(day)
+		if rows and all(row.import_price_ore is not None for row in rows):
+			days[day] = _summary(day.isoformat(), rows)
+	days_after = calendar.monthrange(today.year, today.month)[1] - today.day
+	forecast: dict[str, object] = {"key": key}
+	for name, careful in _FORECAST_FIELDS.items():
+		known = {day: summary[name] for day, summary in days.items() if summary[name] is not None}
+		whole = [amount for day, amount in known.items() if day < today and day.month == today.month]
+		if len(whole) < _FORECAST_DAYS:
+			continue
+		averages = []
+		for count in (7, 14):
+			amounts = [known[day] for day in latest[1:count + 1] if day in known]
+			averages.append(sum(amounts) / len(amounts) if amounts else 0.0)
+		daily = careful(averages)
+		so_far = sum(whole) + known.get(today, 0.0)
+		end = sum(whole) + max(known.get(today, 0.0), daily) + days_after * daily
+		if end <= 0:
+			continue
+		if name.endswith("_kr"):
+			step = 100 if end >= 1000 else 50 if careful is max or end >= 200 else 10
+		else:
+			step = 10 if end >= 100 else 1
+		# Never less than there is already
+		rounded = (math.ceil if careful is max else math.floor)(end / step) * step
+		forecast[name] = rounded if rounded >= so_far else math.ceil(so_far)
+	return forecast if len(forecast) > 1 else None
+
+
+def _last_year(key: str, by_month: dict[str, dict[date, list[StatsHour]]]) -> dict[str, object] | None:
+	"""The same month a year before, for the running month only as far as it has come; None without all of its days."""
+	year, month = (int(part) for part in key.split("-"))
+	days, before = by_month[key], by_month.get(f"{year - 1}-{month:02d}")
+	if before is None:
+		return None
+	last_day = calendar.monthrange(year - 1, month)[1]
+	until = (last_day, 23)
+	if key == _today().strftime("%Y-%m"):
+		newest = _local(days[max(days)][-1].hour)
+		until = min(until, (newest.day, newest.hour))
+	# Both must have been measured all the way
+	if any(date(year - 1, month, day) not in before or date(year, month, day) not in days for day in range(1, until[0] + 1)):
+		return None
+	rows = [
+		row for day_rows in before.values() for row in day_rows
+		if ((local := _local(row.hour)).day, local.hour) <= until
+	]
+	summary = _summary(f"{year - 1}-{month:02d}", rows)
+	if summary["unpriced_hours"]:
+		return None
+	return {name: summary[name] for name in ("key", "load_kwh", "bill_kr", "pv_kwh", "saved_kr")}
+
+
 def report(month: str | None = None) -> dict[str, object]:
 	"""Every month there is data for, and the days of one of them (the newest, when it is not one of them)."""
 	by_month: dict[str, dict[date, list[StatsHour]]] = {}
@@ -260,8 +430,14 @@ def report(month: str | None = None) -> dict[str, object]:
 	if month not in by_month:
 		month = max(by_month, default=None)
 	return {
-		"months": [_summary(key, [row for rows in days.values() for row in rows]) for key, days in by_month.items()],
+		"months": [
+			{**_summary(key, [row for rows in days.values() for row in rows]), "last_year": _last_year(key, by_month)}
+			for key, days in by_month.items()
+		],
 		"month": month,
+		# The month that is not over, whose numbers are so far
+		"running": _today().strftime("%Y-%m"),
+		"forecast": _forecast(by_month),
 		"days": [_summary(day.isoformat(), rows) for day, rows in by_month[month].items()] if month else [],
 	}
 
